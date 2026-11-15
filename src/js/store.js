@@ -27,6 +27,7 @@ export const DEFAULT_CONFIG = {
   backupIntervalo: 30,
   backupManter: 20,
   separador: '* * *',
+  ornamento: '———————————————', // linha acima do título de cada capítulo no livro impresso
 };
 
 export const DEFAULT_MACROS = [

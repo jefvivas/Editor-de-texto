@@ -396,19 +396,22 @@ ipcMain.handle('export:save', async (_e, format, defaultName, payload) => {
   return file;
 });
 
-async function renderPdf({ html, tamanho, titulo }) {
+async function renderPdf({ html, tamanho, titulo, estilo }) {
   const tmp = path.join(app.getPath('temp'), `escrivaninha-pdf-${Date.now()}.html`);
   await fsp.writeFile(tmp, html, 'utf8');
   const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+  const fonte = (estilo && estilo.fonte) || 'Garamond';
+  const tam = (estilo && estilo.numeroPagina) || 10;
   try {
     await pw.loadFile(tmp);
+    // As margens (espelhadas no formato de livro) vêm do @page do HTML.
     return await pw.webContents.printToPDF({
       pageSize: tamanho || 'A5',
+      preferCSSPageSize: true,
       printBackground: true,
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
-      footerTemplate: `<div style="width:100%;text-align:center;font-family:Georgia,serif;font-size:8px;color:#555"><span class="pageNumber"></span></div>`,
-      margins: { top: 0.75, bottom: 0.75, left: 0.7, right: 0.7 },
+      footerTemplate: `<div style="width:100%;text-align:center;font-family:'${fonte.replace(/'/g, '')}',Garamond,Georgia,serif;font-size:${tam}pt;color:#111;margin-bottom:0.4cm"><span class="pageNumber"></span></div>`,
       generateDocumentOutline: true,
       generateTaggedPDF: true,
       title: titulo,

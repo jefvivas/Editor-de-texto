@@ -11,7 +11,7 @@ const RE_QUEBRA = /^\s*((\*\s*){1,5}|#|(~\s*){3,}|([—–_=-]\s*){3,}|(•\s*){
 // "Capítulo 3 - Julie": o nome no título costuma ser o ponto de vista
 const RE_TITULO_NOME = /^\s*(?:[Cc]ap[íi]tulo|CAP[ÍI]TULO|[Cc]ap\.|CAP\.)\s+\S+\s*[-–—:]\s*(\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+){0,2})\s*$/u;
 // "Terça-feira, 6h02", "12 de março", "Dia 3": linha de data/hora logo depois do título
-const RE_DATA = /^(?=.{3,45}$)(?:.*\b(?:segunda|terça|quarta|quinta|sexta|sábado|domingo)(?:-feira)?(?![\p{L}]).*|.*\b\d{1,2}h\d{0,2}\b.*|.*\b\d{1,2}:\d{2}\b.*|.*\b\d{1,2}º?\s+de\s+\p{L}+.*|\s*(?:dia|ano)\s+\d+.*)$/iu;
+export const RE_DATA = /^(?=.{3,45}$)(?:.*\b(?:segunda|terça|quarta|quinta|sexta|sábado|domingo)(?:-feira)?(?![\p{L}]).*|.*\b\d{1,2}h\d{0,2}\b.*|.*\b\d{1,2}:\d{2}\b.*|.*\b\d{1,2}º?\s+de\s+\p{L}+.*|\s*(?:dia|ano)\s+\d+.*)$/iu;
 
 /**
  * Transforma o HTML do arquivo numa lista simples de blocos:

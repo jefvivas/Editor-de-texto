@@ -80,3 +80,7 @@ O botão **Revisão** (na barra acima do texto) mostra as palavras e as express�
 - **Lista de revisão**: no cabeçalho da cena, "Revisão 0/5" marca os passos do capítulo. Em Metas há a tabela de todos os capítulos. Os itens são editáveis.
 - **Quem fala**: Revisão → Quem fala. Palavras e falas de cada personagem, deduzidas pelo comentário do narrador, pelo nome perto da fala e pela alternância numa conversa a dois.
 - **Ver como impresso**: ícone de livro no topo, ou Metas → *Ver como impresso*. Abre o livro paginado no formato escolhido em Metas. Os capítulos começam numa página nova, mas não necessariamente na da direita.
+
+## Formatação de livro (igual à macro FormatarLivroYA)
+
+O **Livro (Word)**, o **PDF** e o **Ver como impresso** usam a mesma formatação da macro do Word: página 14,8 × 21 cm com margens espelhadas (2,2 cm na lombada, 1,8 cm fora, 2 cm em cima e embaixo), Garamond 12, entrelinha 1,2, justificado com hifenização, recuo de 0,6 cm e número de página centralizado no rodapé. Cada capítulo abre página nova com a linha "———" em cinza, o título em negrito 20 e, se houver, a linha de dia e hora ("Terça-feira, 6h02") centralizada em itálico; o primeiro parágrafo fica sem recuo. A linha acima do capítulo pode ser trocada ou apagada na janela Exportar. Os valores ficam em `ESTILO_LIVRO` (`src/js/export.js`).
