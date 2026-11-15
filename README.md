@@ -1,0 +1,73 @@
+# Escrivaninha
+
+Programa de desktop para escrever e organizar um livro.
+
+## Instalar
+
+Rode `dist\Escrivaninha Setup 1.0.0.exe`. Como o instalador não tem assinatura digital, o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+
+Para gerar o instalador de novo depois de mudar o código: `npm run dist`.
+Para abrir sem instalar (modo de desenvolvimento): `npm start`.
+
+## Onde fica o livro
+
+Cada livro é uma pasta comum, que você escolhe ao criar:
+
+```
+Meu Livro/
+  livro.json            estrutura (partes, capítulos, cenas, notas), metas, macros, configurações
+  textos/<id>.html      o texto de cada cena, capítulo ou nota (abre em qualquer navegador)
+  fichas.json           personagens, lugares e objetos
+  linha-do-tempo.json   eventos da história
+  versoes/<id>/         histórico de versões de cada texto
+  imagens/              fotos das fichas
+```
+
+Nada fica preso ao programa: a pasta inteira pode ser copiada, guardada no Google Drive/OneDrive/Dropbox ou aberta em outro computador.
+
+## Segurança do texto
+
+- Salva sozinho menos de 1 segundo depois que você para de digitar, e de novo ao fechar.
+- Guarda uma versão de cada texto a cada 15 minutos de trabalho (dá para ver, comparar e restaurar em 🕘 Histórico).
+- **Backup automático**: em Configurações → Segurança do texto, escolha uma pasta (de preferência dentro do Google Drive ou OneDrive). O programa copia o livro inteiro para lá ao abrir, a cada 30 minutos e ao fechar, e guarda os últimos 20 backups.
+
+## Atalhos
+
+| Atalho | O que faz |
+|---|---|
+| Ctrl+N / Ctrl+Shift+N | Nova cena / novo capítulo |
+| Ctrl+P | Ir para qualquer texto ou ficha |
+| Ctrl+F / Ctrl+H | Procurar / substituir |
+| Ctrl+1, 2, 3 / Ctrl+0 | Título 1, 2, 3 / texto normal |
+| Ctrl+Shift+Enter | Quebra de cena |
+| Ctrl+Alt+M | Comentar trecho |
+| Ctrl+Alt+1…9 | Rodar macro |
+| Ctrl+Shift+F / F11 | Modo foco / tela cheia |
+| Ctrl+Shift+L | Ouvir / pausar a leitura em voz alta |
+| Ctrl+S / Ctrl+Shift+S | Salvar agora / salvar versão com nome |
+| Alt+1…6 | Escrever, Quadro, Mapa, Fichas, Linha do tempo, Metas |
+| Ctrl+clique num nome | Abre a ficha do personagem |
+| Botão direito numa palavra | Corretor ortográfico e "Criar ficha para…" |
+| Clique num nome sublinhado em vermelho | Corrigir nome escrito diferente da ficha |
+
+## Revisão do livro
+
+O botão **Revisão** (na barra acima do texto) mostra as palavras e as expressões que você mais usa e os nomes escritos diferente das fichas (ex.: "Tomaz" quando o personagem é "Tomás"). Em **Metas** aparecem as páginas aproximadas do livro impresso e o tempo de leitura (230 palavras por minuto); o formato da página escolhe-se lá também.
+
+## Para quem for mexer no código
+
+- `main.js`: janela, acesso aos arquivos, backup e exportação (Word com `docx`, ePub com `jszip`, PDF pelo próprio Chromium).
+- `src/js/`: interface (sem framework). `store.js` guarda o estado e grava os arquivos; `editor.js` é o editor; os outros arquivos têm o nome de cada tela.
+- Teste automático: defina `ESCRIVANINHA_SMOKE=<pasta vazia>` e rode o programa. Ele cria um livro de exemplo, usa as funções principais, salva prints das telas e as exportações nessa pasta, e escreve OK/FALHOU no terminal.
+
+## Mapa, subtramas e diálogos
+
+- **Mapa** (aba no topo): tabela de capítulos ou cenas × personagens, lugares, objetos ou subtramas. Marca quem aparece onde (bolinha maior = mais vezes), quem é o ponto de vista (bolinha com anel) e avisa ausências longas, como "Tomás some por 8 capítulos" ou "a subtrama Romance para no capítulo 5 e não volta". O limite do aviso é escolhido no topo.
+- **Subtramas**: etiquetas coloridas nas cenas (botão "Subtrama" no cabeçalho da cena ou o ícone de etiqueta nos cartões do Quadro). O Quadro filtra por subtrama.
+- **Diálogos** (botão na barra acima do texto): destaca as falas e marca em laranja diálogo com hífen, ponto ou vírgula antes do narrador ("— Olá. — disse ela"), aspas sem par e estilo misturado (travessão × aspas, com × sem espaço). Clique no aviso para corrigir. Em **Revisão → Diálogos** está a porcentagem de diálogo de cada capítulo e a lista de avisos do livro todo.
+
+## Quem está na cena e leitura em voz alta
+
+- **Na cena** (cabeçalho de cada cena): marque os personagens presentes, inclusive os que não são chamados pelo nome ("ela", "o irmão"). Quem aparece no texto vem indicado, com um botão para marcar todos de uma vez. O Mapa, a ficha ("Aparece em") e os cartões do Quadro contam essa presença.
+- **Ouvir** (barra acima do texto, ou Ctrl+Shift+L): lê o texto a partir do cursor, frase por frase, destacando a frase atual. Clique numa frase para pular para ela. Dá para escolher a voz e a velocidade e continuar sozinho para o próximo texto do manuscrito. As vozes são as do Windows; para instalar mais, vá em Configurações do Windows → Hora e idioma → Fala → Adicionar vozes.
+- **Máquina de escrever** agora fica em Configurações → Página de escrita.

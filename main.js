@@ -1,0 +1,353 @@
+// Escrivaninha — processo principal (janela, arquivos, backup e exportação)
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, session } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const fsp = fs.promises;
+const { buildDocx } = require('./lib/export-docx');
+const { buildEpub } = require('./lib/export-epub');
+
+const SMOKE = process.env.ESCRIVANINHA_SMOKE; // usado só em testes automáticos
+
+let win = null;
+let projectRoot = null;
+let quitting = false;
+
+// ---------- preferências do programa ----------
+const prefsFile = () => path.join(app.getPath('userData'), 'preferencias.json');
+function readPrefs() {
+  try { return JSON.parse(fs.readFileSync(prefsFile(), 'utf8')); } catch { return { recentes: [], tema: 'claro' }; }
+}
+function writePrefs(p) {
+  fs.mkdirSync(path.dirname(prefsFile()), { recursive: true });
+  fs.writeFileSync(prefsFile(), JSON.stringify(p, null, 2));
+}
+
+// ---------- segurança de caminhos ----------
+function resolveInProject(rel) {
+  if (!projectRoot) throw new Error('Nenhum livro aberto');
+  const full = path.resolve(projectRoot, rel);
+  if (full !== projectRoot && !full.startsWith(projectRoot + path.sep)) throw new Error('Caminho fora do livro: ' + rel);
+  return full;
+}
+
+async function atomicWrite(full, data) {
+  await fsp.mkdir(path.dirname(full), { recursive: true });
+  const tmp = full + '.tmp-' + process.pid;
+  await fsp.writeFile(tmp, data);
+  // OneDrive/Dropbox às vezes seguram o arquivo por um instante: tenta de novo.
+  for (let i = 0; i < 5; i++) {
+    try { await fsp.rename(tmp, full); return; } catch (err) {
+      if (i === 4) { await fsp.writeFile(full, data); await fsp.rm(tmp, { force: true }); return; }
+      await new Promise((r) => setTimeout(r, 150 * (i + 1)));
+    }
+  }
+}
+
+// ---------- janela ----------
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    minWidth: 900,
+    minHeight: 600,
+    show: true,
+    backgroundColor: '#f7f5f0',
+    title: 'Escrivaninha',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: true,
+      backgroundThrottling: !SMOKE,
+    },
+  });
+  win.loadFile(path.join(__dirname, 'src', 'index.html'));
+
+  win.webContents.session.setSpellCheckerLanguages(['pt-BR']);
+
+  // Impede navegação acidental para fora do app (ex.: arrastar um arquivo).
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  // Menu de contexto com corretor ortográfico.
+  win.webContents.on('context-menu', (_e, p) => {
+    if (!p.isEditable && !p.selectionText) return;
+    const items = [];
+    if (p.misspelledWord) {
+      for (const s of p.dictionarySuggestions.slice(0, 6)) {
+        items.push({ label: s, click: () => win.webContents.replaceMisspelling(s) });
+      }
+      if (!p.dictionarySuggestions.length) items.push({ label: 'Sem sugestões', enabled: false });
+      items.push({
+        label: 'Adicionar ao dicionário',
+        click: () => win.webContents.session.addWordToSpellCheckerDictionary(p.misspelledWord),
+      });
+      items.push({ type: 'separator' });
+    }
+    items.push({ label: 'Recortar', role: 'cut', enabled: p.editFlags.canCut });
+    items.push({ label: 'Copiar', role: 'copy', enabled: p.editFlags.canCopy });
+    items.push({ label: 'Colar', role: 'paste', enabled: p.editFlags.canPaste });
+    items.push({ label: 'Selecionar tudo', role: 'selectAll' });
+    const sel = (p.selectionText || '').trim();
+    if (p.isEditable && sel && sel.length <= 40 && !sel.includes('\n')) {
+      const send = (cat) => () => win.webContents.send('ctx:ficha', sel, cat);
+      items.push({ type: 'separator' });
+      items.push({
+        label: `Criar ficha para “${sel}”`,
+        submenu: [
+          { label: 'Personagem', click: send('personagens') },
+          { label: 'Lugar', click: send('lugares') },
+          { label: 'Objeto', click: send('objetos') },
+        ],
+      });
+    }
+    Menu.buildFromTemplate(items).popup({ window: win });
+  });
+
+  // Ao fechar: pede ao editor para salvar tudo e faz o backup antes de sair.
+  win.on('close', async (e) => {
+    if (quitting) return;
+    e.preventDefault();
+    const done = new Promise((resolve) => {
+      ipcMain.once('app:flushed', resolve);
+      setTimeout(resolve, 4000);
+    });
+    win.webContents.send('app:flush');
+    await done;
+    try { await runBackup('ao fechar'); } catch (err) { console.error('backup ao fechar falhou', err); }
+    quitting = true;
+    win.close();
+  });
+
+  if (SMOKE) {
+    win.webContents.on('console-message', (_e, level, message, line, source) => {
+      console.log(`[renderer:${level}] ${message} (${path.basename(source || '')}:${line})`);
+    });
+  }
+}
+
+const menuTemplate = [
+  {
+    label: 'Editar',
+    submenu: [
+      { role: 'undo', label: 'Desfazer' }, { role: 'redo', label: 'Refazer' }, { type: 'separator' },
+      { role: 'cut', label: 'Recortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Colar' },
+      { role: 'selectAll', label: 'Selecionar tudo' },
+    ],
+  },
+  {
+    label: 'Exibir',
+    submenu: [
+      { role: 'togglefullscreen', label: 'Tela cheia' },
+      { role: 'zoomIn', label: 'Aumentar zoom' }, { role: 'zoomOut', label: 'Diminuir zoom' }, { role: 'resetZoom', label: 'Zoom normal' },
+      { type: 'separator' }, { role: 'toggleDevTools', label: 'Ferramentas do desenvolvedor' },
+    ],
+  },
+];
+
+if (SMOKE) app.setPath('userData', path.join(SMOKE, 'userdata'));
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
+  createWindow();
+  if (SMOKE) runSmoke();
+});
+app.on('window-all-closed', () => app.quit());
+
+// ---------- IPC: preferências ----------
+ipcMain.handle('prefs:get', () => readPrefs());
+ipcMain.handle('prefs:set', (_e, p) => { writePrefs({ ...readPrefs(), ...p }); return true; });
+
+// ---------- IPC: projeto ----------
+ipcMain.handle('project:pickFolder', async (_e, title) => {
+  const r = await dialog.showOpenDialog(win, {
+    title: title || 'Escolher pasta',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  return r.canceled ? null : r.filePaths[0];
+});
+
+ipcMain.handle('project:open', async (_e, dir) => {
+  const full = path.resolve(dir);
+  if (!fs.existsSync(path.join(full, 'livro.json'))) return { ok: false, erro: 'Essa pasta não tem um livro (livro.json).' };
+  projectRoot = full;
+  return { ok: true, dir: full };
+});
+
+ipcMain.handle('project:create', async (_e, parentDir, folderName) => {
+  const safe = folderName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim() || 'Meu livro';
+  let full = path.join(parentDir, safe);
+  let n = 2;
+  while (fs.existsSync(full)) full = path.join(parentDir, `${safe} (${n++})`);
+  await fsp.mkdir(path.join(full, 'textos'), { recursive: true });
+  projectRoot = full;
+  return { ok: true, dir: full };
+});
+
+ipcMain.handle('fs:read', async (_e, rel) => {
+  try { return await fsp.readFile(resolveInProject(rel), 'utf8'); } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+});
+ipcMain.handle('fs:write', async (_e, rel, content) => { await atomicWrite(resolveInProject(rel), content); return true; });
+ipcMain.handle('fs:list', async (_e, rel) => {
+  try { return await fsp.readdir(resolveInProject(rel)); } catch { return []; }
+});
+ipcMain.handle('fs:remove', async (_e, rel) => {
+  await fsp.rm(resolveInProject(rel), { recursive: true, force: true });
+  return true;
+});
+ipcMain.handle('fs:readAll', async (_e, relDir, ext) => {
+  // Lê todos os arquivos de uma pasta de uma vez (abrir livro rápido).
+  const dir = resolveInProject(relDir);
+  const out = {};
+  let names = [];
+  try { names = await fsp.readdir(dir); } catch { return out; }
+  await Promise.all(names.filter((n) => n.endsWith(ext)).map(async (n) => {
+    out[n.slice(0, -ext.length)] = await fsp.readFile(path.join(dir, n), 'utf8');
+  }));
+  return out;
+});
+
+ipcMain.handle('img:pick', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Escolher imagem',
+    properties: ['openFile'],
+    filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] }],
+  });
+  if (r.canceled) return null;
+  const src = r.filePaths[0];
+  const name = Date.now().toString(36) + path.extname(src).toLowerCase();
+  const dest = resolveInProject(path.join('imagens', name));
+  await fsp.mkdir(path.dirname(dest), { recursive: true });
+  await fsp.copyFile(src, dest);
+  return 'imagens/' + name;
+});
+ipcMain.handle('img:read', async (_e, rel) => {
+  try {
+    const buf = await fsp.readFile(resolveInProject(rel));
+    const ext = path.extname(rel).slice(1).replace('jpg', 'jpeg');
+    return `data:image/${ext};base64,${buf.toString('base64')}`;
+  } catch { return null; }
+});
+
+ipcMain.handle('shell:showFolder', (_e, p) => { shell.showItemInFolder(p || projectRoot); });
+ipcMain.handle('shell:openFolder', (_e, p) => shell.openPath(p || projectRoot));
+ipcMain.handle('win:fullscreen', () => { win.setFullScreen(!win.isFullScreen()); return win.isFullScreen(); });
+ipcMain.handle('win:title', (_e, t) => { win.setTitle(t); });
+
+// ---------- backup automático ----------
+function stamp(d = new Date()) {
+  const z = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}h${z(d.getMinutes())}`;
+}
+
+async function runBackup(motivo) {
+  if (!projectRoot) return null;
+  let livro;
+  try { livro = JSON.parse(await fsp.readFile(path.join(projectRoot, 'livro.json'), 'utf8')); } catch { return null; }
+  const cfg = livro.config || {};
+  if (!cfg.backupPasta) return null;
+  const base = path.join(cfg.backupPasta, path.basename(projectRoot) + ' - backups');
+  const dest = path.join(base, stamp());
+  if (fs.existsSync(dest)) return dest;
+  await fsp.mkdir(base, { recursive: true });
+  await fsp.cp(projectRoot, dest, {
+    recursive: true,
+    filter: (src) => !src.includes('.tmp-'),
+  });
+  await fsp.writeFile(path.join(dest, 'BACKUP.txt'), `Backup feito ${new Date().toLocaleString('pt-BR')} (${motivo}).\nPara restaurar, abra esta pasta na Escrivaninha.\n`);
+  // Mantém só os N mais recentes.
+  const manter = Math.max(1, Number(cfg.backupManter) || 20);
+  const all = (await fsp.readdir(base)).filter((n) => /^\d{4}-\d{2}-\d{2}_/.test(n)).sort();
+  for (const old of all.slice(0, Math.max(0, all.length - manter))) {
+    await fsp.rm(path.join(base, old), { recursive: true, force: true });
+  }
+  return dest;
+}
+ipcMain.handle('backup:run', async (_e, motivo) => runBackup(motivo || 'manual'));
+
+// ---------- exportação ----------
+const FILTERS = {
+  docx: [{ name: 'Documento do Word', extensions: ['docx'] }],
+  pdf: [{ name: 'PDF', extensions: ['pdf'] }],
+  epub: [{ name: 'ePub', extensions: ['epub'] }],
+  html: [{ name: 'Página HTML', extensions: ['html'] }],
+  txt: [{ name: 'Texto simples', extensions: ['txt'] }],
+  md: [{ name: 'Markdown', extensions: ['md'] }],
+  json: [{ name: 'Backup completo', extensions: ['json'] }],
+};
+
+ipcMain.handle('export:save', async (_e, format, defaultName, payload) => {
+  let file = payload.destino;
+  if (!file) {
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Exportar',
+      defaultPath: defaultName + '.' + format,
+      filters: FILTERS[format],
+    });
+    if (r.canceled) return null;
+    file = r.filePath;
+  }
+  if (format === 'docx') {
+    await fsp.writeFile(file, await buildDocx(payload));
+  } else if (format === 'epub') {
+    await fsp.writeFile(file, await buildEpub(payload));
+  } else if (format === 'pdf') {
+    await fsp.writeFile(file, await renderPdf(payload));
+  } else {
+    await fsp.writeFile(file, payload.texto, 'utf8');
+  }
+  return file;
+});
+
+async function renderPdf({ html, tamanho, titulo }) {
+  const tmp = path.join(app.getPath('temp'), `escrivaninha-pdf-${Date.now()}.html`);
+  await fsp.writeFile(tmp, html, 'utf8');
+  const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+  try {
+    await pw.loadFile(tmp);
+    return await pw.webContents.printToPDF({
+      pageSize: tamanho || 'A5',
+      printBackground: true,
+      displayHeaderFooter: true,
+      headerTemplate: '<span></span>',
+      footerTemplate: `<div style="width:100%;text-align:center;font-family:Georgia,serif;font-size:8px;color:#555"><span class="pageNumber"></span></div>`,
+      margins: { top: 0.75, bottom: 0.75, left: 0.7, right: 0.7 },
+      generateDocumentOutline: true,
+      generateTaggedPDF: true,
+      title: titulo,
+    });
+  } finally {
+    pw.destroy();
+    fsp.rm(tmp, { force: true }).catch(() => {});
+  }
+}
+
+// ---------- teste automático (smoke) ----------
+function runSmoke() {
+  const out = process.env.ESCRIVANINHA_SMOKE;
+  win.setAlwaysOnTop(true); // garante que a janela continua sendo desenhada durante o teste
+  ipcMain.handle('smoke:shot', async (_e, name) => {
+    win.moveTop();
+    win.webContents.invalidate();
+    await new Promise((r) => setTimeout(r, 120));
+    let img;
+    try { img = await win.webContents.capturePage(); } catch (err) { console.log('captura falhou: ' + name + ' ' + err.message); return null; }
+    const f = path.join(out, name + '.png');
+    await fsp.writeFile(f, img.toPNG());
+    return f;
+  });
+  ipcMain.handle('smoke:done', () => { quitting = true; setTimeout(() => app.quit(), 200); });
+  win.webContents.once('did-finish-load', () => {
+    win.webContents.executeJavaScript(`window.__SMOKE__ = ${JSON.stringify(out)}; window.dispatchEvent(new Event('smoke'))`);
+  });
+  setTimeout(() => { console.log('SMOKE TIMEOUT'); quitting = true; app.quit(); }, 90000);
+}

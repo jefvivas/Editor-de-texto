@@ -1,0 +1,45 @@
+{
+  "name": "escrivaninha",
+  "productName": "Escrivaninha",
+  "version": "1.0.0",
+  "description": "Programa para escrever e organizar livros",
+  "main": "main.js",
+  "author": "Escrivaninha",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "app.escrivaninha.desktop",
+    "productName": "Escrivaninha",
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "src/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Escrivaninha"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "dependencies": {
+    "docx": "^9.15.4",
+    "jszip": "^3.10.2"
+  },
+  "devDependencies": {
+    "electron": "^45.3.2",
+    "electron-builder": "^26.18.0"
+  }
+}

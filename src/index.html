@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Escrivaninha</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Tela inicial -->
+  <div id="welcome" class="welcome" hidden>
+    <div class="welcome-card">
+      <div class="brand">
+        <div class="brand-mark"><i data-icon="pen" data-size="26"></i></div>
+        <div>
+          <h1>Escrivaninha</h1>
+          <p class="muted">Escreva e organize seu livro.</p>
+        </div>
+      </div>
+      <div class="welcome-grid">
+        <form id="new-book" class="welcome-new">
+          <h2>Novo livro</h2>
+          <label class="field"><span class="lbl">Título</span><input class="input" name="titulo" placeholder="O nome do seu livro" required></label>
+          <label class="field"><span class="lbl">Autor(a)</span><input class="input" name="autor" placeholder="Seu nome"></label>
+          <p class="muted small">Você vai escolher uma pasta. O livro fica lá como arquivos normais, que você pode copiar ou guardar no Google Drive, OneDrive ou Dropbox.</p>
+          <button class="btn primary" type="submit">Escolher pasta e criar</button>
+        </form>
+        <div class="welcome-open">
+          <h2>Continuar</h2>
+          <div id="recent" class="recent"></div>
+          <button class="btn" id="btn-open-book"><i data-icon="folder"></i>Abrir outro livro…</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Programa -->
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <button class="icon-btn" id="btn-sidebar" title="Mostrar/ocultar barra lateral (Ctrl+\)"><i data-icon="menu"></i></button>
+      <div class="book-title" id="book-title"></div>
+      <nav class="views" id="view-tabs">
+        <button data-view="escrever" class="on"><i data-icon="pen" data-size="15"></i>Escrever</button>
+        <button data-view="quadro"><i data-icon="grid" data-size="15"></i>Quadro</button>
+        <button data-view="mapa"><i data-icon="table" data-size="15"></i>Mapa</button>
+        <button data-view="fichas"><i data-icon="user" data-size="15"></i>Fichas</button>
+        <button data-view="tempo"><i data-icon="timeline" data-size="15"></i>Linha do tempo</button>
+        <button data-view="metas"><i data-icon="target" data-size="15"></i>Metas</button>
+      </nav>
+      <div class="top-actions">
+        <button class="icon-btn" id="btn-find" title="Procurar e substituir (Ctrl+F / Ctrl+H)"><i data-icon="search"></i></button>
+        <button class="btn small" id="btn-macros" title="Macros de um clique (Ctrl+Alt+1…9)"><i data-icon="zap" data-size="14"></i>Macros</button>
+        <button class="btn small" id="btn-export"><i data-icon="download" data-size="14"></i>Exportar</button>
+        <button class="icon-btn" id="btn-theme" title="Tema claro / sépia / escuro"><i data-icon="moon"></i></button>
+        <button class="icon-btn" id="btn-settings" title="Configurações"><i data-icon="settings"></i></button>
+      </div>
+    </header>
+
+    <div class="body">
+      <aside class="sidebar" id="sidebar">
+        <div class="side-scroll">
+          <section class="side-sec">
+            <div class="side-head"><span>Manuscrito</span><button class="icon-btn small" data-add="manuscrito" title="Adicionar"><i data-icon="plus" data-size="14"></i></button></div>
+            <div id="tree-manuscrito" class="tree-box"></div>
+          </section>
+          <section class="side-sec">
+            <div class="side-head"><span>Notas e pesquisa</span><button class="icon-btn small" data-add="notas" title="Adicionar"><i data-icon="plus" data-size="14"></i></button></div>
+            <div id="tree-notas" class="tree-box"></div>
+          </section>
+        </div>
+        <div class="side-foot">
+          <div id="side-progress" class="side-progress"></div>
+          <button class="side-trash" id="btn-trash"><i data-icon="trash" data-size="14"></i>Lixeira <span class="count"></span></button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <section class="view on" id="view-escrever">
+          <div class="formatbar" id="formatbar">
+            <button class="icon-btn" data-cmd="undo" title="Desfazer (Ctrl+Z)"><i data-icon="undo"></i></button>
+            <button class="icon-btn" data-cmd="redo" title="Refazer (Ctrl+Y)"><i data-icon="redo"></i></button>
+            <span class="sep"></span>
+            <select id="block-style" class="input small" title="Estilo do parágrafo">
+              <option value="p">Texto</option>
+              <option value="h1">Título 1</option>
+              <option value="h2">Título 2</option>
+              <option value="h3">Título 3</option>
+              <option value="blockquote">Citação</option>
+            </select>
+            <button class="icon-btn fmt-b" data-cmd="bold" title="Negrito (Ctrl+B)"><b>N</b></button>
+            <button class="icon-btn fmt-i" data-cmd="italic" title="Itálico (Ctrl+I)"><i>I</i></button>
+            <button class="icon-btn fmt-u" data-cmd="underline" title="Sublinhado (Ctrl+U)"><u>S</u></button>
+            <button class="icon-btn" data-cmd="center" title="Centralizar (Ctrl+E)"><i data-icon="align"></i></button>
+            <button class="icon-btn" data-cmd="quebra" title="Quebra de cena (Ctrl+Shift+Enter)"><i data-icon="scene"></i></button>
+            <button class="icon-btn" data-cmd="comentar" title="Comentar trecho (Ctrl+Alt+M)"><i data-icon="comment"></i></button>
+            <span class="sep"></span>
+            <div class="rev-toggles" id="rev-toggles">
+              <button class="toggle" data-rev="nomes" title="Sublinha nomes que têm ficha (clique para ver a ficha) e marca em vermelho nomes escritos diferente">Nomes <span class="n"></span></button>
+              <button class="toggle" data-rev="dialogo" title="Destaca as falas e avisa diálogo com hífen, ponto antes do narrador, aspas sem par e estilo misturado">Diálogos <span class="n"></span></button>
+              <button class="toggle" data-rev="repeticao" title="Palavras repetidas muito perto uma da outra">Repetições <span class="n"></span></button>
+              <button class="toggle" data-rev="longa" title="Frases muito longas">Frases longas <span class="n"></span></button>
+              <button class="toggle" data-rev="adverbio" title="Advérbios terminados em -mente">-mente <span class="n"></span></button>
+            </div>
+            <button class="toggle" id="btn-review" title="Palavras e expressões que você mais usa, e nomes escritos diferente no livro todo"><i data-icon="eye" data-size="14"></i>Revisão</button>
+            <span class="grow"></span>
+            <button class="toggle" id="btn-ouvir" title="Ler em voz alta (Ctrl+Shift+L)"><i data-icon="speaker" data-size="14"></i>Ouvir</button>
+            <button class="icon-btn" id="btn-split" title="Dividir tela: notas, fichas ou outro texto ao lado"><i data-icon="columns"></i></button>
+            <button class="btn small" id="btn-focus" title="Modo foco (F11 para tela cheia)"><i data-icon="focus" data-size="14"></i>Foco</button>
+          </div>
+          <div class="write-area">
+            <div class="pane" id="pane-main"></div>
+            <div class="pane side-pane" id="pane-side" hidden>
+              <div class="side-pick" id="side-pick"></div>
+              <div class="side-content" id="side-content"></div>
+            </div>
+            <aside class="find-panel" id="find-panel" hidden></aside>
+            <div class="leitura-bar" id="leitura-bar" hidden></div>
+          </div>
+        </section>
+        <section class="view" id="view-quadro"></section>
+        <section class="view" id="view-mapa"></section>
+        <section class="view" id="view-fichas"></section>
+        <section class="view" id="view-tempo"></section>
+        <section class="view" id="view-metas"></section>
+      </main>
+    </div>
+
+    <footer class="statusbar">
+      <span id="save-state" class="save-state">Salvo</span>
+      <span id="st-words"></span>
+      <span class="grow"></span>
+      <button class="link small" id="st-backup"></button>
+      <span id="st-today"></span>
+    </footer>
+  </div>
+
+  <div id="focus-exit" class="focus-exit" hidden><button class="btn small" id="btn-focus-exit">Sair do foco (Esc)</button><span id="focus-words" class="muted small"></span></div>
+  <div id="modal-root"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,385 @@
+// Teste automático (só roda com ESCRIVANINHA_SMOKE definido). Usa o programa como uma pessoa usaria.
+import { S, createProject, addNode, findNode, getDoc, flush, markFichas, markTempo, setDoc, allNodes } from './store.js';
+import { revisao, editors } from './editor.js';
+import { runMacro, openFind, closeFind, runSearch } from './find.js';
+import { doExport, setExportOptions } from './export.js';
+import { openHistory } from './history.js';
+import { uid, htmlToText } from './util.js';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+function check(name, ok, extra = '') { results.push(`${ok ? 'OK  ' : 'FALHOU'} ${name} ${extra}`); console.log(`${ok ? 'OK' : 'FALHOU'}: ${name} ${extra}`); }
+
+export async function runSmoke(app) {
+  const out = window.__SMOKE__;
+  try {
+    await createProject(out, 'O Farol de Vidro', 'Maria Teste');
+    app.startApp();
+    await wait(300);
+    const ed = app.mainEd();
+    check('abre a primeira cena', !!ed.docId);
+
+    // fichas
+    S.fichas.personagens.push(
+      { id: 'f-ana', nome: 'Ana Duarte', apelidos: 'Ana, Aninha', papel: 'Protagonista', nascimento: 1990, aparencia: 'Cabelo curto, cicatriz no queixo.', personalidade: 'Teimosa e curiosa.', posses: [{ tipo: 'Item', item: 'Chave do farol', nota: 'herdou do avô' }, { tipo: 'Segredo', item: 'Sabe quem apagou a luz', nota: '' }], relacoes: [{ com: 'f-tom', tipo: 'irmão' }] },
+      { id: 'f-tom', nome: 'Tomás', apelidos: 'Tom', papel: 'Coadjuvante', nascimento: 1994, morte: 2021, posses: [], relacoes: [] },
+    );
+    S.fichas.lugares.push({ id: 'f-farol', nome: 'Farol', descricao: 'Um farol de vidro no fim da praia.' });
+    S.fichas.objetos.push({ id: 'f-chave', nome: 'chave de bronze', dono: 'f-ana', descricao: 'Pesada, esverdeada.' });
+    markFichas();
+
+    // texto
+    ed.page.focus();
+    const txt = [
+      '- Você viu o Farol esta noite? - perguntou Ana, com a voz baixa...',
+      'Tom não respondeu.  Ele olhava para o mar, para o mar escuro, e o mar devolvia o olhar como se o mar soubesse de alguma coisa que ninguém mais sabia naquela cidade pequena e cansada onde as pessoas acordavam cedo e dormiam tarde e nunca diziam o que realmente pensavam sobre nada.',
+      'Aninha guardou a chave de bronze no bolso. "Amanhã", pensou. Lentamente, voltou para casa. Tomaz ainda dormia, e Duartte era só um nome na porta.',
+    ];
+    ed.page.innerHTML = txt.map((t) => `<p>${t}</p>`).join('');
+    ed.page.dispatchEvent(new Event('input'));
+    ed.save();
+    await wait(600);
+    check('conta palavras', ed.docId && htmlToText(getDoc(ed.docId)).length > 100);
+
+    // estrutura: mais cenas e capítulo
+    const cap1 = S.book.manuscrito[0];
+    const c2 = addNode('manuscrito', 'cena', 'A chave', { parentId: cap1.id });
+    setDoc(c2.id, '<p>No dia seguinte, Ana subiu os degraus do Farol.</p><hr><p>Lá em cima, o vento.</p>');
+    c2.sinopse = 'Ana sobe o farol pela primeira vez desde a morte do irmão.';
+    c2.status = 'revisado';
+    c2.pov = 'f-ana';
+    cap1.filhos[0].sinopse = 'Ana e Tom discutem na praia.';
+    cap1.filhos[0].pov = 'f-ana';
+    const cap2 = addNode('manuscrito', 'capitulo', 'Capítulo 2');
+    const c3 = addNode('manuscrito', 'cena', 'Tempestade', { parentId: cap2.id });
+    setDoc(c3.id, '<p>A tempestade chegou de madrugada. Tom acordou com o barulho.</p>');
+    c3.status = 'ideia';
+    S.book.metas.diaria = 500;
+    S.book.dias['2026-11-10'] = { inicio: 0, fim: 620 };
+    S.book.dias['2026-11-12'] = { inicio: 620, fim: 980 };
+    S.book.dias['2026-11-13'] = { inicio: 980, fim: 1600 };
+    S.book.dias['2026-11-14'] = { inicio: 1600, fim: 2150 };
+
+    // linha do tempo
+    S.tempo.push(
+      { id: uid('e'), ano: '1990', quando: 'março', titulo: 'Ana nasce', personagens: ['f-ana'], cor: '#3d8a55' },
+      { id: uid('e'), ano: '2021', quando: 'inverno', titulo: 'O farol se apaga', descricao: 'Tomás desaparece na noite em que a luz do farol se apaga.', personagens: ['f-ana', 'f-tom'], cena: c2.id, cor: '#b3542e' },
+      { id: uid('e'), ano: '2019', quando: '', titulo: 'Evento fora de ordem', personagens: ['f-tom'] },
+      { id: uid('e'), ano: '2024', quando: '3 anos depois', titulo: 'Ana volta para a cidade', personagens: ['f-ana', 'f-tom'] },
+    );
+    markTempo();
+    await flush();
+
+    // revisão
+    app.setView('escrever');
+    ed.open(cap1.filhos[0].id);
+    revisao.repeticao = true; revisao.longa = true; revisao.adverbio = true;
+    for (const b of document.querySelectorAll('[data-rev]')) b.classList.toggle('on', !!revisao[b.dataset.rev]);
+    ed.analyze.now();
+    check('destaca nomes', (ed.nameRanges || []).length >= 3, `(${(ed.nameRanges || []).length})`);
+    check('acha repetições', ed.stats.repeticao > 0, `(${ed.stats.repeticao})`);
+    check('acha frase longa', ed.stats.longa > 0);
+    check('acha advérbio', ed.stats.adverbio > 0);
+
+    // nomes escritos diferente
+    const typos = (ed.typoRanges || []).map((t) => `${t.word}>${t.sug}`);
+    check('marca “Tomaz” → Tomás', typos.includes('Tomaz>Tomás'), JSON.stringify(typos));
+    check('marca “Duartte” → Duarte', typos.includes('Duartte>Duarte'));
+    check('não marca nomes certos nem palavras comuns', typos.length === 2);
+    const an = await import('./analise.js');
+    check('lista de nomes no livro', an.bookTypos().length === 2);
+
+    // palavras e expressões mais usadas, leitura e páginas
+    const ids = [ed.docId];
+    const wf = an.wordFrequency(ids);
+    check('palavra mais usada é “mar”', wf.lista[0]?.w === 'mar', JSON.stringify(wf.lista.slice(0, 4)));
+    check('esconde palavras comuns', !wf.lista.some((x) => x.w === 'que' || x.w === 'para'));
+    check('esconde nomes das fichas', !wf.lista.some((x) => x.w === 'ana' || x.w === 'tom'));
+    const pf = an.phraseFrequency(ids);
+    check('acha expressão “para o mar”', pf.lista.some((x) => x.w === 'para o mar' && x.n === 2), JSON.stringify(pf.lista.slice(0, 5)));
+    check('tempo de leitura', an.readingInfo(230).tempo === '1 min' && an.fmtDuracao(200) === '3 h 20 min');
+    check('páginas do livro', an.bookPages().paginas >= 5, String(an.bookPages().paginas));
+
+    // comentário
+    const p2 = ed.page.children[1];
+    const r = document.createRange();
+    r.setStart(p2.firstChild, 0); r.setEnd(p2.firstChild, 17);
+    getSelection().removeAllRanges(); getSelection().addRange(r);
+    ed.addComment();
+    await wait(100);
+    const ta = ed.rail.querySelector('textarea');
+    ta.value = 'Será que o Tom sabe? Deixar mais ambíguo.';
+    ta.dispatchEvent(new Event('input'));
+    check('comentário criado', !!ed.page.querySelector('.cmt') && Object.keys(S.book.comentarios).length === 1);
+    await wait(200);
+    await api.smoke.shot('01-escrever-revisao');
+
+    // cartão da ficha ao clicar no nome
+    const nr = ed.nameRanges.find((x) => x.id === 'f-ana');
+    const rect = nr.r.getBoundingClientRect();
+    ed.page.dispatchEvent(new MouseEvent('click', { clientX: rect.left + 4, clientY: rect.top + rect.height / 2, bubbles: true }));
+    await wait(200);
+    check('cartão de ficha abre', !!document.querySelector('.ficha-card'));
+    await api.smoke.shot('02-cartao-ficha');
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+    // clicar no nome errado e trocar
+    const tr = ed.typoRanges.find((t) => t.word === 'Tomaz').r.getBoundingClientRect();
+    ed.page.dispatchEvent(new MouseEvent('click', { clientX: tr.left + 4, clientY: tr.top + tr.height / 2, bubbles: true }));
+    await wait(200);
+    check('janela de nome errado abre', !!document.querySelector('.typo-pop'));
+    await api.smoke.shot('02b-nome-errado');
+    document.querySelector('.typo-pop .btn.primary').click();
+    await wait(100);
+    check('troca o nome errado', htmlToText(getDoc(ed.docId)).includes('Tomás ainda dormia'));
+    ed.analyze.now();
+
+    // janela de revisão do livro
+    an.openBookReview(ed.docId, 'palavras');
+    await wait(200);
+    await api.smoke.shot('02c-palavras-mais-usadas');
+    [...document.querySelectorAll('.rv-tools .seg button')][1].click();
+    await wait(100);
+    await api.smoke.shot('02d-expressoes');
+    [...document.querySelectorAll('.rv-tools .seg button')][2].click();
+    await wait(100);
+    check('aba de nomes mostra “Duartte”', document.querySelector('.rv-content')?.textContent.includes('Duartte'));
+    await api.smoke.shot('02e-nomes');
+    document.querySelector('.modal-head .icon-btn').click();
+
+    // macro
+    revisao.repeticao = false; revisao.longa = false; revisao.adverbio = false;
+    await runMacro(S.book.macros[0], 'texto');
+    const after = htmlToText(getDoc(ed.docId));
+    check('macro: travessão', after.startsWith('— Você'), JSON.stringify(after.slice(0, 20)));
+    check('macro: reticências', after.includes('baixa…'));
+    check('macro: aspas curvas', after.includes('“Amanhã”'));
+    check('macro: espaço duplo', !after.includes('  '));
+    check('macro mantém comentário', getDoc(ed.docId).includes('class="cmt"'));
+
+    // macro com formatação (itálico)
+    const mItal = { id: 'mt', nome: 'Itálico em estrangeirismos', passos: [{ buscar: 'bronze', substituir: '', modo: 'texto', palavraInteira: true, formato: 'i' }] };
+    await runMacro(mItal, 'livro');
+    check('macro: aplica itálico', getDoc(ed.docId).includes('<i>bronze</i>'));
+
+    // procurar e substituir
+    openFind();
+    const inp = document.getElementById('f-buscar');
+    inp.value = 'mar'; inp.dispatchEvent(new Event('input'));
+    document.querySelector('#find-panel input[type=checkbox]:nth-of-type(1)');
+    await wait(400);
+    runSearch();
+    const n = document.querySelectorAll('.fr-item').length;
+    check('procurar acha ocorrências', n >= 4, `(${n})`);
+    await api.smoke.shot('03-procurar');
+    closeFind();
+
+    // curingas
+    const { buildRegex, replaceInHtml } = await import('./util.js');
+    const re = buildRegex({ buscar: 'T?m', modo: 'curinga', palavraInteira: true });
+    check('curinga ? funciona', [...'Tom e Tim e Tam'.matchAll(re)].length === 3);
+    const re2 = buildRegex({ buscar: 'a*o', modo: 'curinga' });
+    check('curinga * funciona', re2.test('abacaxio'));
+    const rr = replaceInHtml('<p>O <b>gato</b> preto</p>', buildRegex({ buscar: 'gato preto', modo: 'texto' }), 'cão branco', 'texto');
+    check('substitui atravessando formatação', htmlToText(rr.html).trim() === 'O cão branco', rr.html);
+
+    // ---------- diálogos ----------
+    const dl = await import('./dialogos.js');
+    const c4 = addNode('manuscrito', 'cena', 'Discussão', { parentId: cap2.id });
+    setDoc(c4.id, '<p>— Olá. — disse ela.</p><p>-Vamos — respondeu Tom — antes que chova.</p><p>“Não vou”, pensou ela.</p><p>— Ninguém viu — disse Ana –, eu juro.</p><p>Ele disse “sim e saiu.</p><p>A chuva caiu a noite inteira sobre o telhado.</p>');
+    const tipos = (t) => dl.analyzePara(t).prob.map((p) => p.tipo);
+    check('diálogo: ponto antes do narrador', tipos('— Olá. — disse ela.').includes('pontuacao'));
+    check('diálogo: certo não gera aviso', tipos('— Olá — disse ela. — Tudo bem?').length === 0, JSON.stringify(tipos('— Olá — disse ela. — Tudo bem?')));
+    check('diálogo: hífen no começo', tipos('-Vamos — respondeu Tom.').includes('hifen'));
+    check('diálogo: meia-risca do narrador', tipos('— Ninguém viu — disse Ana –, eu juro.').includes('hifen'));
+    check('diálogo: aspas sem fechar', tipos('Ele disse “sim e saiu.').includes('aspas'));
+    check('diálogo: narração com maiúscula depois do ponto é válida', tipos('— Olá. — Ela saiu.').length === 0);
+    const ds = dl.dialogStats([c4.id]);
+    check('diálogo: porcentagem', ds.pct > 0.3 && ds.pct < 0.9, `${Math.round(ds.pct * 100)}%`);
+    app.setView('escrever');
+    ed.open(c4.id);
+    revisao.dialogo = true;
+    document.querySelector('[data-rev="dialogo"]').classList.add('on');
+    ed.analyze.now();
+    check('diálogo: avisos no editor', ed.dialogProbs.length >= 4, String(ed.dialogProbs.length));
+    const pr = ed.dialogProbs.find((x) => x.p.tipo === 'pontuacao').r.getBoundingClientRect();
+    ed.page.dispatchEvent(new MouseEvent('click', { clientX: pr.left + 1, clientY: pr.top + pr.height / 2, bubbles: true }));
+    await wait(200);
+    await api.smoke.shot('14-dialogos-editor');
+    document.querySelector('.typo-pop .btn.primary')?.click();
+    await wait(100);
+    check('diálogo: corrigir tira o ponto', htmlToText(getDoc(c4.id)).startsWith('— Olá — disse ela.'), JSON.stringify(htmlToText(getDoc(c4.id)).slice(0, 25)));
+    const an2 = await import('./analise.js');
+    an2.openBookReview(ed.docId, 'dialogos');
+    await wait(200);
+    check('aba de diálogos', document.querySelector('.dlg-summary')?.textContent.includes('% do livro é diálogo'));
+    await api.smoke.shot('15-dialogos-aba');
+    document.querySelector('.modal-head .icon-btn').click();
+    revisao.dialogo = false;
+
+    // ---------- subtramas ----------
+    const trm = await import('./tramas.js');
+    const tRom = trm.newTrama('Romance');
+    const tMis = trm.newTrama('Mistério do farol');
+    cap1.filhos[0].tramas = [tRom.id, tMis.id];
+    c2.tramas = [tMis.id];
+    c3.tramas = [tMis.id];
+    c4.tramas = [tMis.id];
+    markFichas();
+    ed.open(cap1.filhos[0].id);
+    await wait(100);
+    check('subtramas no cabeçalho da cena', ed.head.querySelectorAll('.trama').length === 2);
+
+    // ---------- mapa ----------
+    const mp = await import('./mapa.js');
+    const m1 = mp.buildMap({ tipo: 'subtramas', porCena: true, limite: 2 });
+    check('mapa: subtrama abandonada', m1.alertas.some((a) => a.c.nome === 'Romance' && a.tipo === 'fim'), JSON.stringify(m1.alertas.map((a) => a.texto)));
+    const m2 = mp.buildMap({ tipo: 'personagens', porCena: true, limite: 2 });
+    const linhaCena1 = m2.data.find((r) => r.node.id === cap1.filhos[0].id);
+    check('mapa: ponto de vista marcado', linhaCena1.cells['f-ana'].pov === true);
+    check('mapa: conta menções', linhaCena1.cells['f-ana'].n >= 2, String(linhaCena1.cells['f-ana'].n));
+    app.setView('mapa');
+    await wait(200);
+    check('mapa: tabela aparece', document.querySelectorAll('table.map td.cell').length > 0);
+    const selLim = document.querySelector('#view-mapa select'); selLim.value = '2'; selLim.dispatchEvent(new Event('change'));
+    await wait(150);
+    await api.smoke.shot('16-mapa-personagens');
+    [...document.querySelectorAll('#view-mapa .seg')[0].children][3].click();
+    await wait(100);
+    [...document.querySelectorAll('#view-mapa .seg')[1].children][1].click();
+    await wait(150);
+    await api.smoke.shot('17-mapa-subtramas');
+
+    // ---------- quem está na cena ----------
+    c2.presentes = ['f-tom']; // Tomás está em "A chave", mas o nome não aparece no texto
+    markFichas();
+    const m3 = mp.buildMap({ tipo: 'personagens', porCena: true, limite: 2 });
+    const cellTom = m3.data.find((r) => r.node.id === c2.id).cells['f-tom'];
+    check('presentes: conta no mapa sem o nome no texto', cellTom.on && cellTom.marcado && cellTom.n === 0);
+    const fx = await import('./fichas.js');
+    check('presentes: ficha mostra a cena marcada', fx.mentions(S.fichas.personagens.find((p) => p.id === 'f-tom')).some((x) => x.node.id === c2.id && x.marcado));
+    const pz = await import('./presentes.js');
+    check('presentes: detecta quem aparece no texto', pz.mencionados(cap1.filhos[0]).includes('f-ana'));
+    app.setView('escrever');
+    ed.open(cap1.filhos[0].id);
+    await wait(100);
+    const chipNaCena = [...ed.head.querySelectorAll('.chip')].find((b) => b.title === 'Quem está na cena');
+    chipNaCena.click();
+    await wait(150);
+    check('presentes: janela abre com aviso “no texto”', document.querySelector('.present-pick')?.textContent.includes('no texto'));
+    await api.smoke.shot('18-quem-esta-na-cena');
+    [...document.querySelectorAll('.present-pick .btn')].find((b) => b.textContent.startsWith('Marcar os'))?.click();
+    await wait(50);
+    check('presentes: marcar os que aparecem no texto', (cap1.filhos[0].presentes || []).includes('f-ana'));
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+    // ---------- ler em voz alta ----------
+    const lt = await import('./leitura.js');
+    const vz = lt.vozes();
+    console.log(`vozes instaladas: ${vz.all.length} (português: ${vz.pt.map((v) => v.name).join(', ') || 'nenhuma'})`);
+    check('leitura: falado tira travessões', lt.falado('— Olá — disse ela. — Vem?') === 'Olá, disse ela., Vem?' || lt.falado('— Olá — disse ela.') === 'Olá, disse ela.', lt.falado('— Olá — disse ela.'));
+    const frases = lt.coletar(ed);
+    check('leitura: separa as frases', frases.length >= 6, String(frases.length));
+    check('leitura: fala + narrador numa frase só', frases[0].texto.includes('perguntou Ana'), frases[0].texto);
+    lt.estadoLeitura().volume = 0; // teste sem som
+    const sel0 = getSelection(); const t0 = document.createTreeWalker(ed.page.children[1], NodeFilter.SHOW_TEXT).nextNode(); const r0 = document.createRange(); r0.setStart(t0, 2); sel0.removeAllRanges(); sel0.addRange(r0);
+    lt.abrirLeitura();
+    await wait(300);
+    check('leitura: começa na frase do cursor', lt.estadoLeitura().idx >= 1, String(lt.estadoLeitura().idx));
+    check('leitura: destaca a frase', CSS.highlights.has('leitura'));
+    await wait(2500);
+    await api.smoke.shot('19-ouvir');
+    console.log(`leitura avançou até a frase ${lt.estadoLeitura().idx + 1}`);
+    lt.fecharLeitura();
+    check('leitura: fechar tira o destaque', !CSS.highlights.has('leitura'));
+
+    // quadro
+    app.setView('quadro');
+    await wait(200);
+    check('quadro mostra cartões', document.querySelectorAll('.card').length >= 3);
+    await api.smoke.shot('04-quadro');
+
+    app.setView('fichas');
+    const { showFicha } = await import('./fichas.js');
+    showFicha('f-ana');
+    await wait(300);
+    check('ficha mostra onde aparece', document.querySelector('.f-detail')?.textContent.includes('Aparece em'));
+    await api.smoke.shot('05-fichas');
+
+    app.setView('tempo');
+    await wait(200);
+    check('linha do tempo calcula idade', document.querySelector('.tl')?.textContent.includes('31 anos'));
+    check('linha do tempo avisa morte', document.querySelector('.tl')?.textContent.includes('já morreu'));
+    await api.smoke.shot('06-linha-do-tempo');
+
+    app.setView('metas');
+    await wait(200);
+    await api.smoke.shot('07-metas');
+
+    // tela dividida com ficha
+    app.setView('escrever');
+    app.openSide({ tipo: 'ficha', id: 'f-ana' });
+    await wait(300);
+    await api.smoke.shot('08-tela-dividida');
+    app.openSide({ tipo: 'doc', id: S.book.notas[0].id });
+    await wait(200);
+    check('nota abre ao lado', app.sideEd().docId === S.book.notas[0].id);
+    document.querySelector('#side-pick .icon-btn').click();
+
+    // histórico
+    await flush();
+    await openHistory(ed.docId);
+    await wait(500);
+    const items = document.querySelectorAll('.hv-item');
+    if (items[1]) items[1].click();
+    await wait(400);
+    check('histórico tem versões', items.length >= 2, `(${items.length})`);
+    await api.smoke.shot('09-historico');
+    document.querySelector('.modal-head .icon-btn').click();
+
+    // exportações
+    for (const [formato, ext] of [['docx-ms', 'docx'], ['docx', 'docx'], ['pdf', 'pdf'], ['epub', 'epub'], ['html', 'html'], ['md', 'md'], ['txt', 'txt'], ['json', 'json']]) {
+      setExportOptions({ formato, rosto: true });
+      const file = await doExport(`${out}\\export-${formato}.${ext}`);
+      check(`exporta ${formato}`, !!file);
+    }
+
+    // configurações e temas
+    app.openSettings();
+    await wait(200);
+    await api.smoke.shot('10-configuracoes');
+    document.querySelector('.modal-head .icon-btn').click();
+
+    document.documentElement.dataset.theme = 'escuro';
+    app.setView('escrever');
+    ed.open(c2.id);
+    await wait(200);
+    await api.smoke.shot('11-escuro');
+    app.setView('quadro');
+    await wait(150);
+    await api.smoke.shot('12-quadro-escuro');
+    document.documentElement.dataset.theme = 'sepia';
+    app.setView('escrever');
+    ed.open(cap1.filhos[0].id);
+    app.toggleFocus(true);
+    revisao.maquina = true;
+    const pLast = ed.page.lastElementChild;
+    const rr2 = document.createRange(); rr2.setStart(pLast, 0); getSelection().removeAllRanges(); getSelection().addRange(rr2);
+    ed.updateFocusDim();
+    await wait(300);
+    await api.smoke.shot('13-foco-sepia');
+    app.toggleFocus(false);
+    document.documentElement.dataset.theme = 'claro';
+
+    // persistência: o arquivo no disco tem o texto
+    await flush();
+    const disk = await api.fs.read(`textos/${c2.id}.html`);
+    check('texto gravado no disco', disk && disk.includes('degraus'));
+    const livro = JSON.parse(await api.fs.read('livro.json'));
+    check('livro.json gravado', livro.manuscrito.length === 2);
+  } catch (e) {
+    check('sem exceções', false, e.stack);
+  }
+  console.log('RESULTADO\n' + results.join('\n'));
+  await api.smoke.done();
+}

@@ -1,0 +1,30 @@
+// Ponte segura entre a interface e o sistema de arquivos.
+const { contextBridge, ipcRenderer } = require('electron');
+
+const inv = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
+
+contextBridge.exposeInMainWorld('api', {
+  prefs: { get: inv('prefs:get'), set: inv('prefs:set') },
+  project: {
+    pickFolder: inv('project:pickFolder'),
+    open: inv('project:open'),
+    create: inv('project:create'),
+  },
+  fs: {
+    read: inv('fs:read'),
+    write: inv('fs:write'),
+    list: inv('fs:list'),
+    remove: inv('fs:remove'),
+    readAll: inv('fs:readAll'),
+  },
+  img: { pick: inv('img:pick'), read: inv('img:read') },
+  shell: { showFolder: inv('shell:showFolder'), openFolder: inv('shell:openFolder') },
+  win: { fullscreen: inv('win:fullscreen'), title: inv('win:title') },
+  backup: { run: inv('backup:run') },
+  exportar: inv('export:save'),
+  onFlush: (cb) => ipcRenderer.on('app:flush', async () => {
+    try { await cb(); } finally { ipcRenderer.send('app:flushed'); }
+  }),
+  onCtxFicha: (cb) => ipcRenderer.on('ctx:ficha', (_e, texto, cat) => cb(texto, cat)),
+  smoke: { shot: inv('smoke:shot'), done: inv('smoke:done') },
+});
