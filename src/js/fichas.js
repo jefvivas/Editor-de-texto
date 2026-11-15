@@ -2,6 +2,7 @@
 import { h, uid, debounce, esc, fmtNum, wordsIn, htmlToText } from './util.js';
 import { S, on, emit, markFichas, findFicha, fichaNames, walkGen, getDoc, findNode } from './store.js';
 import { icon, confirmar, popover, closePopover, toast } from './ui.js';
+import { nomesSemFicha } from './analise.js';
 
 export const CATS = {
   personagens: { nome: 'Personagens', um: 'Personagem', icone: 'user' },
@@ -93,7 +94,7 @@ export function render() {
   const list = h('div.f-list#f-list');
   const detail = h('div.f-detail#f-detail');
   viewEl.replaceChildren(h('div.f-layout',
-    h('div.f-side', tabs, h('div.f-tools', search, add), list),
+    h('div.f-side', tabs, h('div.f-tools', search, add), cat === 'personagens' ? sugestoesFichas({ onCriar: () => render() }) : null, list),
     detail,
   ));
   if (!selId || !findFicha(selId)) selId = S.fichas[cat][0]?.id || null;
@@ -349,4 +350,29 @@ export function fichaFromSelection(nome, categoria = 'personagens') {
   markFichas();
   toast(`Ficha de “${f.nome}” criada.`, { acao: 'Abrir', onAcao: () => emit('open-ficha', f.id) });
   return f;
+}
+
+/** Caixa com nomes do texto que ainda não têm ficha, para criar com um clique. */
+export function sugestoesFichas({ onCriar } = {}) {
+  const lista = nomesSemFicha();
+  if (!lista.length) return null;
+  const criar = (nomes) => {
+    for (const nome of nomes) S.fichas.personagens.push({ id: uid('f'), nome, papel: '', posses: [], relacoes: [], criado: Date.now() });
+    markFichas();
+    toast(nomes.length === 1 ? `Ficha de “${nomes[0]}” criada.` : `${nomes.length} fichas criadas.`);
+    onCriar?.();
+  };
+  const ignorar = (nome) => {
+    (S.book.config.nomesIgnorados ||= []).push(nome);
+    emit('revisao-changed');
+    onCriar?.();
+  };
+  return h('div.sug-fichas',
+    h('div.sug-head', icon('user', 14), h('b', 'Nomes no texto sem ficha'), h('span.grow'),
+      h('button.btn.small', { onclick: () => criar(lista.map((x) => x.nome)) }, `Criar ${lista.length === 1 ? 'a ficha' : `as ${lista.length}`}`)),
+    h('div.small.muted', 'Com ficha, eles entram no Mapa, em “Quem fala” e no aviso de nome escrito errado. Clique num nome para criar só ele; ✕ se não for personagem.'),
+    h('div.tags', lista.map((x) => h('span.tag.sug-tag',
+      h('button.link-plain', { onclick: () => criar([x.nome]), title: 'Criar ficha de personagem' }, `+ ${x.nome}`), h('small.muted', ` ${x.n}×`),
+      h('button.x', { title: 'Não é personagem', onclick: () => ignorar(x.nome) }, '×')))),
+  );
 }

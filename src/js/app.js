@@ -566,6 +566,7 @@ function onKey(e) {
 
 // ---------- teste automático ----------
 window.addEventListener('smoke', async () => {
+  if (window.__BENCH__) { const { runBench } = await import('./bench.js'); runBench({ startApp, mainEd: () => mainEd, setView }); return; }
   const { runSmoke } = await import('./smoke.js');
   runSmoke({ startApp, mainEd: () => mainEd, sideEd: () => sideEd, setView, openSide, toggleFocus, openSettings, quickOpen });
 });

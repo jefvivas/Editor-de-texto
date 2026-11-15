@@ -84,7 +84,7 @@ function buildIndex() {
   cache.clear();
 }
 
-/** Quantas vezes a palavra (em minúscula) aparece no livro. */
+/** Quantas vezes a palavra aparece no livro, exatamente assim (maiúsculas contam). */
 function lowerCount(lw) {
   let n = 0;
   for (const { node } of [...walkGen(S.book.manuscrito), ...walkGen(S.book.notas)]) {
@@ -94,7 +94,8 @@ function lowerCount(lw) {
       const set = new Set();
       const counts = new Map();
       for (const m of wordsIn(htmlToText(html))) {
-        if (/^\p{Ll}/u.test(m[0])) { set.add(m[0]); counts.set(m[0], (counts.get(m[0]) || 0) + 1); }
+        counts.set(m[0], (counts.get(m[0]) || 0) + 1);
+        if (/^\p{Ll}/u.test(m[0])) set.add(m[0]);
       }
       c = { html, set, counts };
       lowerSets.set(node.id, c);
@@ -158,6 +159,8 @@ export function typoFor(word) {
       if (d < bestD) { bestD = d; res = t.tok; }
     }
     if (res && maiuscula && bestD >= 1 && isCommonWord(lw)) res = null;
+    // Nome curto (Luke/Lake, Anna/Anne): se a outra forma aparece várias vezes, é outro nome de propósito, não erro.
+    if (res && maiuscula && bestD >= 1 && plain(lower(res)).length <= 5 && lowerCount(word) > 2) res = null;
     // em minúscula, uma palavra que aparece muitas vezes é palavra da língua, não erro de digitação
     if (res && !maiuscula && lowerCount(lw) >= 3) res = null;
   }
@@ -370,4 +373,33 @@ function freqTable(lista, total, close, vazio, rotulo = 'Palavra') {
     ign.length ? h('div.small.muted', { style: { marginTop: '8px' } }, `${ign.length} escondida(s). `,
       h('button.link', { onclick: (e) => { ign.length = 0; markBook(); e.currentTarget.parentElement.textContent = 'Lista de escondidas apagada. Abra de novo para ver todas.'; } }, 'Mostrar todas de novo')) : null,
   );
+}
+
+// =================== nomes sem ficha ===================
+
+const NAO_NOMES = new Set(['deus', 'seu', 'sua', 'dona', 'senhor', 'senhora', 'doutor', 'doutora', 'dr', 'dra', 'sr', 'sra', 'srta', 'rua', 'avenida', 'santo', 'santa', 'são', 'nossa', 'mãe', 'pai', 'tia', 'tio', 'vó', 'vô', 'capítulo', 'parte']);
+
+/**
+ * Nomes próprios do texto que ainda não têm ficha: palavras com maiúscula no meio da frase,
+ * que aparecem algumas vezes e nunca em minúscula.
+ */
+export function nomesSemFicha(min = 3) {
+  const conhecidos = new Set();
+  for (const f of allFichas()) for (const n of fichaNames(f)) for (const t of n.split(/\s+/)) conhecidos.add(lower(t));
+  for (const n of S.book.config.nomesIgnorados || []) conhecidos.add(lower(n));
+  const vezes = new Map();
+  for (const { node } of walkGen(S.book.manuscrito)) {
+    for (const line of htmlToText(getDoc(node.id)).split('\n')) {
+      for (const m of wordsIn(line)) {
+        const w = m[0];
+        if (w.length < 3 || !/^\p{Lu}\p{Ll}/u.test(w)) continue;
+        if (/(^|[.!?…:;—–"“«]\s*)$/u.test(line.slice(0, m.index))) continue; // começo de frase ou de fala
+        const lw = lower(w);
+        if (conhecidos.has(lw) || STOPWORDS.has(lw) || NAO_NOMES.has(lw)) continue;
+        vezes.set(w, (vezes.get(w) || 0) + 1);
+      }
+    }
+  }
+  return [...vezes].filter(([w, n]) => n >= min && lowerCount(lower(w)) === 0)
+    .map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n).slice(0, 30);
 }

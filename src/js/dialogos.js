@@ -8,7 +8,7 @@
 //   · aspas abertas precisam ser fechadas.
 import { h, htmlToText, countWords, fmtNum } from './util.js';
 import { S, on, emit, getDoc, walkGen, bookRows, nodePath } from './store.js';
-import { fichaRegex, avatar } from './fichas.js';
+import { fichaRegex, avatar, sugestoesFichas } from './fichas.js';
 import { icon, popover, closePopover } from './ui.js';
 
 let styleCache = null;
@@ -39,6 +39,8 @@ export function analyzePara(text, style = bookStyle()) {
   const prob = [];
   const lead = text.length - text.trimStart().length;
   const rest = text.slice(lead);
+  // linha decorativa ("———————", "- - -") não é fala
+  if (/^\s*([—–_=~*-]\s*){3,}$/.test(text)) return { fala: [], prob: [], falaWords: 0, words: 0 };
 
   // Onde a fala começa: no início do parágrafo ("— Vamos") ou depois da narração ("Ana sorriu. — Vamos").
   const comeca = rest && startsDash(rest);
@@ -75,7 +77,8 @@ export function analyzePara(text, style = bookStyle()) {
         const before = text.slice(segStart, m.index).trimEnd();
         const last = before.at(-1);
         const after = text.slice(m.index + m[0].length);
-        if ((last === '.' || last === ',') && /^\p{Ll}/u.test(after)) {
+        // reticências ("Seu Daniel... — disse ela") estão certas; só o ponto simples e a vírgula são erro
+        if ((last === ',' || (last === '.' && !before.endsWith('..'))) && /^\p{Ll}/u.test(after)) {
           const p = segStart + before.length - 1;
           prob.push({
             s: p, e: p + 1, tipo: 'pontuacao', fix: '',
@@ -286,5 +289,6 @@ export function renderSpeakersTab(container, ids, close) {
     h('div.rv-list', rows),
     sem.falas ? h('p.small.muted', { style: { marginTop: '10px' } }, `Sem identificar: ${sem.falas} ${sem.falas === 1 ? 'fala' : 'falas'} (${fmtNum(sem.palavras)} palavras). Acontece quando a fala não tem nome perto, como “— disse ela”, fora de uma conversa a dois.`) : null,
     calados.length ? h('p.small.muted', `Não falam neste trecho: ${calados.map((p) => p.nome).join(', ')}.`) : null,
+    sugestoesFichas({ onCriar: () => { container.replaceChildren(); renderSpeakersTab(container, ids, close); } }),
   ].filter(Boolean));
 }

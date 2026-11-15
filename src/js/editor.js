@@ -399,11 +399,21 @@ export class Editor {
       const marked = new Set();
       let i = 0;
       const toks = [];
+      // Nomes próprios (com maiúscula no meio da frase) e nomes das fichas não contam:
+      // é normal o nome de um personagem se repetir.
+      const proprios = new Set();
+      const idxNomes = getNameIndex();
+      if (idxNomes) for (const k of idxNomes.map.keys()) for (const p of k.split(/\s+/)) proprios.add(p);
+      for (const b of blocks) {
+        for (const m of wordsIn(b.text)) {
+          if (/^\p{Lu}/u.test(m[0]) && !/(^|[.!?…:;—–"“«]\s*)$/u.test(b.text.slice(0, m.index))) proprios.add(m[0].toLocaleLowerCase('pt-BR'));
+        }
+      }
       for (const b of blocks) {
         for (const m of wordsIn(b.text)) {
           const w = m[0].toLocaleLowerCase('pt-BR');
           toks.push({ b, s: m.index, e: m.index + m[0].length });
-          if (w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w)) {
+          if (w.length >= 3 && !STOP.has(w) && !proprios.has(w) && !/^\d+$/.test(w)) {
             if (last.has(w) && i - last.get(w) <= janela) { marked.add(last.get(w)); marked.add(i); }
             last.set(w, i);
           }

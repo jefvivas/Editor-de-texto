@@ -306,7 +306,21 @@ ipcMain.handle('import:pick', async (_e, file) => {
       includeDefaultStyleMap: true,
       convertImage: mammoth.images.imgElement(() => Promise.resolve({ src: '' })), // imagens não entram
     });
-    return { nome, html: res.value, avisos: res.messages.filter((m) => m.type === 'warning').length };
+    // O mammoth não traz o alinhamento; lemos do próprio .docx quais parágrafos são centralizados ou à direita.
+    const alinhados = { center: [], right: [] };
+    try {
+      const JSZip = require('jszip');
+      const zip = await JSZip.loadAsync(await fsp.readFile(file));
+      const xml = await zip.file('word/document.xml').async('string');
+      for (const p of xml.split(/<w:p[ >]/).slice(1)) {
+        const jc = (p.match(/<w:jc w:val="([^"]+)"/) || [])[1];
+        if (!jc || !/^(center|centre|right|end)$/.test(jc)) continue;
+        const text = [...p.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('')
+          .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+        if (text) alinhados[/^(right|end)$/.test(jc) ? 'right' : 'center'].push(text);
+      }
+    } catch (err) { console.warn('alinhamento não lido', err); }
+    return { nome, html: res.value, alinhados, avisos: res.messages.filter((m) => m.type === 'warning').length };
   }
   const txt = await fsp.readFile(file, 'utf8');
   return { nome, html: textToHtml(txt, ext === '.md'), avisos: 0 };
@@ -421,7 +435,7 @@ function runSmoke() {
   });
   ipcMain.handle('smoke:done', () => { quitting = true; setTimeout(() => app.quit(), 200); });
   win.webContents.once('did-finish-load', () => {
-    win.webContents.executeJavaScript(`window.__SMOKE__ = ${JSON.stringify(out)}; window.dispatchEvent(new Event('smoke'))`);
+    win.webContents.executeJavaScript(`window.__SMOKE__ = ${JSON.stringify(out)}; window.__BENCH__ = ${JSON.stringify(process.env.ESCRIVANINHA_BENCH || '')}; window.dispatchEvent(new Event('smoke'))`);
   });
   setTimeout(() => { console.log('SMOKE TIMEOUT'); quitting = true; app.quit(); }, 90000);
 }

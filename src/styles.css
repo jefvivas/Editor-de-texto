@@ -761,3 +761,11 @@ table.chk td { padding: 4px 6px; border-bottom: 1px solid var(--line-2); }
 .hv-preview .diff-mod { box-shadow: -10px 0 0 -7px #c98a2b; }
 .hv-preview .diff-cur { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 3px; }
 .diff-legend span { display: inline-flex; gap: 4px; align-items: center; }
+
+/* sugestão de fichas */
+.sug-fichas { border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.sug-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.sug-tag { gap: 2px; padding-right: 4px; }
+.sug-tag .x { border: 0; background: transparent; color: var(--muted); padding: 0 3px; }
+.sug-tag .x:hover { color: var(--ink); }
+.f-side .sug-fichas { margin: 0; max-height: 220px; overflow: auto; }
