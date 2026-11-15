@@ -84,3 +84,7 @@ O botão **Revisão** (na barra acima do texto) mostra as palavras e as express�
 ## Formatação de livro (igual à macro FormatarLivroYA)
 
 O **Livro (Word)**, o **PDF** e o **Ver como impresso** usam a mesma formatação da macro do Word: página 14,8 × 21 cm com margens espelhadas (2,2 cm na lombada, 1,8 cm fora, 2 cm em cima e embaixo), Garamond 12, entrelinha 1,2, justificado com hifenização, recuo de 0,6 cm e número de página centralizado no rodapé. Cada capítulo abre página nova com a linha "———" em cinza, o título em negrito 20 e, se houver, a linha de dia e hora ("Terça-feira, 6h02") centralizada em itálico; o primeiro parágrafo fica sem recuo. A linha acima do capítulo pode ser trocada ou apagada na janela Exportar. Os valores ficam em `ESTILO_LIVRO` (`src/js/export.js`).
+
+## Voz natural (offline)
+
+No tocador do **Ouvir**, escolha *Baixar voz natural…* (ou o botão ✨ Voz natural). O programa baixa uma vez o Piper (programa de voz neural de código aberto, 22 MB) e a voz escolhida (63 MB): Faber, Cadu ou Jeff, todas masculinas, em português do Brasil e de domínio público. Depois disso a leitura funciona **sem internet**. Os arquivos ficam em `%APPDATA%\Escrivaninha\voz-natural` e podem ser apagados pela mesma janela. As vozes do Windows continuam disponíveis no mesmo menu.

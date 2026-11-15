@@ -769,3 +769,4 @@ table.chk td { padding: 4px 6px; border-bottom: 1px solid var(--line-2); }
 .sug-tag .x { border: 0; background: transparent; color: var(--muted); padding: 0 3px; }
 .sug-tag .x:hover { color: var(--ink); }
 .f-side .sug-fichas { margin: 0; max-height: 220px; overflow: auto; }
+.lt-natural { border-color: var(--accent); color: var(--accent); }

@@ -24,6 +24,13 @@ contextBridge.exposeInMainWorld('api', {
   exportar: inv('export:save'),
   importar: inv('import:pick'),
   previa: inv('preview:open'),
+  voz: {
+    status: inv('voz:status'),
+    baixar: inv('voz:baixar'),
+    falar: inv('voz:falar'),
+    apagar: inv('voz:apagar'),
+    onProgresso: (cb) => ipcRenderer.on('voz:progresso', (_e, p) => cb(p)),
+  },
   onFlush: (cb) => ipcRenderer.on('app:flush', async () => {
     try { await cb(); } finally { ipcRenderer.send('app:flushed'); }
   }),

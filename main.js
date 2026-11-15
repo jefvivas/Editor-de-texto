@@ -5,6 +5,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const { buildDocx } = require('./lib/export-docx');
 const { buildEpub } = require('./lib/export-epub');
+const voz = require('./lib/voz');
 
 const SMOKE = process.env.ESCRIVANINHA_SMOKE; // usado só em testes automáticos
 
@@ -160,6 +161,13 @@ app.whenReady().then(() => {
   if (SMOKE) runSmoke();
 });
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => voz.encerrar());
+
+// ---------- IPC: voz natural (Piper) ----------
+ipcMain.handle('voz:status', () => voz.status());
+ipcMain.handle('voz:baixar', (e, id) => voz.baixar(id, (p) => { if (!e.sender.isDestroyed()) e.sender.send('voz:progresso', { id, ...p }); }));
+ipcMain.handle('voz:falar', (_e, id, texto) => voz.falar(id, texto));
+ipcMain.handle('voz:apagar', (_e, id) => voz.apagar(id));
 
 // ---------- IPC: preferências ----------
 ipcMain.handle('prefs:get', () => readPrefs());

@@ -293,6 +293,32 @@ export async function runSmoke(app) {
     console.log(`leitura avançou até a frase ${lt.estadoLeitura().idx + 1}`);
     lt.fecharLeitura();
     check('leitura: fechar tira o destaque', !CSS.highlights.has('leitura'));
+    check('leitura: horas viram palavras', lt.falado('Terça-feira, 6h02') === 'Terça-feira, 6 e 2' && lt.falado('às 7h') === 'às 7 horas', lt.falado('Terça-feira, 6h02'));
+
+    // voz natural (Piper), se o teste trouxe uma voz instalada
+    const vs = await api.voz.status();
+    const jeff = vs.vozes.find((v) => v.id === 'pt_BR-jeff-medium');
+    if (jeff?.instalada) {
+      const wav = await api.voz.falar('pt_BR-jeff-medium', 'Teste da voz natural.');
+      check('voz natural: gera áudio', wav?.byteLength > 1000, String(wav?.byteLength));
+      const est = lt.estadoLeitura();
+      est.piper = vs;
+      est.escolha = 'piper:pt_BR-jeff-medium';
+      const r1 = document.createRange(); r1.setStart(ed.page.firstElementChild, 0); getSelection().removeAllRanges(); getSelection().addRange(r1);
+      lt.abrirLeitura();
+      await wait(5000);
+      check('voz natural: lê e avança as frases', est.idx >= 1 && est.escolha === 'piper:pt_BR-jeff-medium', `frase ${est.idx + 1}, voz ${est.escolha}`);
+      await api.smoke.shot('19b-voz-natural');
+      lt.fecharLeitura();
+      lt.gerenciarVozes();
+      await wait(400);
+      const txtVozes = document.querySelector('.modal-body')?.textContent || '';
+      check('voz natural: janela de vozes', txtVozes.includes('Faber') && txtVozes.includes('em uso') && txtVozes.includes('sem internet'));
+      await api.smoke.shot('19c-vozes');
+      document.querySelector('.modal-head .icon-btn').click();
+    } else {
+      console.log('voz natural não instalada neste teste: pulando');
+    }
 
     // ---------- glossário ----------
     S.fichas.termos.push({ id: 'f-aeth', nome: 'aetherita', apelidos: 'aetheritas', tipo: 'Magia', definicao: 'Pedra que guarda a luz do farol.' });
