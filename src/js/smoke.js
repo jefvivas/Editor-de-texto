@@ -399,12 +399,29 @@ export async function runSmoke(app) {
 
     // histórico
     await flush();
-    await openHistory(ed.docId);
+    const hs = await import('./history.js');
+    const dv = hs.diffView('<p>O gato preto dormia no sofá.</p><p>Este parágrafo vai sumir de vez.</p><p>Igual.</p>', '<p>O gato branco dormia no sofá.</p><p>Igual.</p><p>Um parágrafo totalmente novo.</p>');
+    check('comparar: parágrafo alterado mostra só as palavras', dv.mod === 1 && dv.el.innerHTML.includes('<del>preto</del>') && dv.el.innerHTML.includes('<ins>branco</ins>'), dv.el.innerHTML);
+    check('comparar: parágrafos novo e removido', dv.add === 1 && dv.del === 1, JSON.stringify({ add: dv.add, del: dv.del, mod: dv.mod }));
+    const { saveVersion: sv } = await import('./store.js');
+    await sv(c2.id, '<p>No dia seguinte, Ana subiu os degraus do farol.</p><p>Fazia frio.</p>', 'primeiro rascunho');
+    await wait(10);
+    await sv(c2.id, '<p>Na manhã seguinte, Ana subiu os degraus do Farol.</p><p>Lá em cima, o vento.</p><p>Fazia frio.</p>', 'segundo rascunho');
+    await openHistory(c2.id);
     await wait(500);
-    const items = document.querySelectorAll('.hv-item');
-    if (items[1]) items[1].click();
+    const items = [...document.querySelectorAll('.hv-item')];
+    check('histórico tem versões', items.length >= 3, `(${items.length})`);
+    items.find((x) => x.textContent.includes('primeiro rascunho')).click();
+    await wait(300);
+    [...document.querySelectorAll('.hv-item')].find((x) => x.textContent.includes('segundo rascunho')).dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true }));
     await wait(400);
-    check('histórico tem versões', items.length >= 2, `(${items.length})`);
+    const resumo = document.querySelector('.hv-resumo')?.textContent || '';
+    check('comparar: duas versões quaisquer', resumo.includes('1 parágrafo alterado') && resumo.includes('1 novo'), resumo);
+    check('comparar: palavras trocadas juntas', document.querySelector('.hv-preview .diff-mod del')?.textContent === 'No dia' && document.querySelector('.hv-preview .diff-mod ins')?.textContent === 'Na manhã', document.querySelector('.hv-preview .diff-mod')?.innerHTML);
+    check('comparar: selecionado e comparado marcados na lista', !!document.querySelector('.hv-item.sel') && !!document.querySelector('.hv-item.cmp'));
+    check('comparar: conta só as mudanças do texto', document.querySelector('.hv-pos')?.textContent === '2 mudanças', document.querySelector('.hv-pos')?.textContent);
+    document.querySelector('.hv-nav .icon-btn:nth-child(2)')?.click();
+    await wait(300);
     await api.smoke.shot('09-historico');
     document.querySelector('.modal-head .icon-btn').click();
 

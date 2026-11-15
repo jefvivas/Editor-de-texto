@@ -492,7 +492,7 @@ body.focus .page-wrap { padding-top: 14vh; }
 .goal-form .field:nth-child(n+3) { grid-column: span 2; }
 
 /* ---------- histórico ---------- */
-.hv-layout { display: grid; grid-template-columns: 230px 1fr; gap: 16px; height: 62vh; }
+.hv-layout { display: grid; grid-template-columns: 240px 1fr; gap: 16px; height: 66vh; }
 .hv-list { overflow: auto; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line-2); padding-right: 10px; }
 .hv-list > .btn { margin-bottom: 8px; justify-content: center; }
 .hv-item { display: flex; flex-direction: column; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
@@ -741,3 +741,23 @@ table.chk td { padding: 4px 6px; border-bottom: 1px solid var(--line-2); }
 .sp-row:hover:not(.head) { background: var(--hover); }
 .sp-row.head { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line-2); }
 .sp-row.head span:nth-child(n+4) { text-align: right; }
+
+/* histórico: comparar duas versões */
+.hv-item { position: relative; }
+.hv-item.cmp { background: rgba(59, 111, 182, .1); box-shadow: inset 3px 0 0 #3b6fb6; }
+.hv-tag { font-weight: 700; color: #3b6fb6; }
+.hv-hint { margin-top: 10px; }
+.hv-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px; color: var(--ink-2); }
+.hv-title { flex: 1; min-width: 200px; }
+.hv-cmp { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.hv-cmp select { max-width: 280px; }
+.hv-resumo { width: 100%; font-size: 13px; padding: 6px 10px; background: var(--bg); border-radius: 8px; }
+.hv-resumo .pos { color: var(--ok); }
+.hv-resumo .neg { color: var(--warn); }
+.hv-nav { display: flex; align-items: center; gap: 2px; }
+.hv-preview del { background: rgba(200, 60, 40, .16); color: #a3321f; text-decoration: line-through; text-decoration-color: rgba(200, 60, 40, .6); border-radius: 2px; }
+.hv-preview ins { background: rgba(60, 150, 80, .2); color: inherit; text-decoration: none; border-radius: 2px; }
+:root[data-theme="escuro"] .hv-preview del { color: #f0a090; }
+.hv-preview .diff-mod { box-shadow: -10px 0 0 -7px #c98a2b; }
+.hv-preview .diff-cur { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 3px; }
+.diff-legend span { display: inline-flex; gap: 4px; align-items: center; }
