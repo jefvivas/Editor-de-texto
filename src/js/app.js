@@ -16,6 +16,7 @@ import { dialogPopover } from './dialogos.js';
 import { initMapa, render as renderMapa } from './mapa.js';
 import { filterTrama } from './board.js';
 import { initLeitura, alternar as alternarLeitura, fecharLeitura, estadoLeitura } from './leitura.js';
+import { importarArquivo } from './importar.js';
 import { openHistory } from './history.js';
 import { openExport } from './export.js';
 
@@ -76,6 +77,18 @@ $('#new-book').addEventListener('submit', async (e) => {
   await createProject(dir, titulo, String(fd.get('autor') || '').trim());
   startApp();
   toast(`Livro criado em ${S.dir}`, { tempo: 6000 });
+});
+
+$('#btn-new-from-word').addEventListener('click', async () => {
+  const form = $('#new-book');
+  const arq = await api.importar();
+  if (!arq) return;
+  const titulo = String(form.titulo.value).trim() || arq.nome;
+  const dir = await api.project.pickFolder('Onde guardar o livro? (uma pasta nova será criada aqui)');
+  if (!dir) return;
+  await createProject(dir, titulo, String(form.autor.value || '').trim());
+  startApp();
+  await importarArquivo(arq);
 });
 
 $('#btn-open-book').addEventListener('click', async () => {
@@ -177,6 +190,7 @@ function wireOnce() {
     for (const ed of editors) ed.analyze();
   });
   on('show-board-trama', (id) => { setView('quadro'); filterTrama(id); });
+  on('import', () => { saveAll().then(() => importarArquivo()); });
   on('find-word', ({ buscar, id }) => { setView('escrever'); if (id) openDoc(id); openFindWith({ buscar, id }); });
   on('run-macro', ({ macro, escopo }) => runMacro(macro, escopo));
   $('#btn-review').addEventListener('click', () => openBookReview(mainEd.docId));

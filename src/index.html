@@ -23,7 +23,10 @@
           <label class="field"><span class="lbl">Título</span><input class="input" name="titulo" placeholder="O nome do seu livro" required></label>
           <label class="field"><span class="lbl">Autor(a)</span><input class="input" name="autor" placeholder="Seu nome"></label>
           <p class="muted small">Você vai escolher uma pasta. O livro fica lá como arquivos normais, que você pode copiar ou guardar no Google Drive, OneDrive ou Dropbox.</p>
-          <button class="btn primary" type="submit">Escolher pasta e criar</button>
+          <div class="row-start">
+            <button class="btn primary" type="submit">Escolher pasta e criar</button>
+            <button class="btn" type="button" id="btn-new-from-word" title="Cria o livro já com o texto de um arquivo do Word (.docx), .txt ou .md">Criar a partir do Word…</button>
+          </div>
         </form>
         <div class="welcome-open">
           <h2>Continuar</h2>

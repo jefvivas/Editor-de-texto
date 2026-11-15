@@ -21,6 +21,8 @@ export function initTree({ onOpen }) {
       { texto: 'Nova cena', icone: 'file', atalho: 'Ctrl+N', onclick: () => newItem('cena') },
       { texto: 'Novo capítulo', icone: 'book', atalho: 'Ctrl+Shift+N', onclick: () => newItem('capitulo') },
       { texto: 'Nova parte', icone: 'layers', onclick: () => newItem('parte') },
+      '-',
+      { texto: 'Importar do Word…', icone: 'download', onclick: () => emit('import') },
     ]);
   });
   side.querySelector('[data-add="notas"]').addEventListener('click', (e) => {

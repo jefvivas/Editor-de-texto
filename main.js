@@ -238,6 +238,61 @@ ipcMain.handle('img:read', async (_e, rel) => {
   } catch { return null; }
 });
 
+// ---------- importar do Word / texto ----------
+const STYLE_MAP = [
+  "p[style-name='Title'] => p.titulo-doc:fresh",
+  "p[style-name='Título'] => p.titulo-doc:fresh",
+  "p[style-name='Subtitle'] => p.subtitulo-doc:fresh",
+  "p[style-name='Subtítulo'] => p.subtitulo-doc:fresh",
+  "p[style-name='Título 1'] => h1:fresh",
+  "p[style-name='Título 2'] => h2:fresh",
+  "p[style-name='Título 3'] => h3:fresh",
+  "p[style-name='Quote'] => blockquote > p:fresh",
+  "p[style-name='Citação'] => blockquote > p:fresh",
+  "br[type='page'] => hr.pagina",
+];
+
+function textToHtml(txt, md) {
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const inline = (s) => (md ? esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<i>$2</i>').replace(/_(?!\s)(.+?)_/g, '<i>$1</i>') : esc(s));
+  return txt.replace(/\r/g, '').split('\n').map((line) => {
+    const t = line.trim();
+    if (!t) return '';
+    if (t === '\f') return '<hr class="pagina">';
+    if (md) {
+      const m = t.match(/^(#{1,3})\s+(.*)$/);
+      if (m) return `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`;
+      if (/^>\s?/.test(t)) return `<blockquote><p>${inline(t.replace(/^>\s?/, ''))}</p></blockquote>`;
+    }
+    return `<p>${inline(t)}</p>`;
+  }).join('');
+}
+
+ipcMain.handle('import:pick', async (_e, file) => {
+  if (!file) {
+    const r = await dialog.showOpenDialog(win, {
+      title: 'Importar texto',
+      properties: ['openFile'],
+      filters: [{ name: 'Word, texto ou Markdown', extensions: ['docx', 'txt', 'md'] }],
+    });
+    if (r.canceled) return null;
+    file = r.filePaths[0];
+  }
+  const ext = path.extname(file).toLowerCase();
+  const nome = path.basename(file, ext);
+  if (ext === '.docx') {
+    const mammoth = require('mammoth');
+    const res = await mammoth.convertToHtml({ path: file }, {
+      styleMap: STYLE_MAP,
+      includeDefaultStyleMap: true,
+      convertImage: mammoth.images.imgElement(() => Promise.resolve({ src: '' })), // imagens não entram
+    });
+    return { nome, html: res.value, avisos: res.messages.filter((m) => m.type === 'warning').length };
+  }
+  const txt = await fsp.readFile(file, 'utf8');
+  return { nome, html: textToHtml(txt, ext === '.md'), avisos: 0 };
+});
+
 ipcMain.handle('shell:showFolder', (_e, p) => { shell.showItemInFolder(p || projectRoot); });
 ipcMain.handle('shell:openFolder', (_e, p) => shell.openPath(p || projectRoot));
 ipcMain.handle('win:fullscreen', () => { win.setFullScreen(!win.isFullScreen()); return win.isFullScreen(); });

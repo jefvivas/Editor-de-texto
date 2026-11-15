@@ -377,6 +377,41 @@ export async function runSmoke(app) {
     check('texto gravado no disco', disk && disk.includes('degraus'));
     const livro = JSON.parse(await api.fs.read('livro.json'));
     check('livro.json gravado', livro.manuscrito.length === 2);
+
+    // ---------- importar do Word ----------
+    const im = await import('./importar.js');
+    const r1 = await api.importar(`${out}\\titulos.docx`);
+    const b1 = im.blocosDoHtml(r1.html);
+    const d1 = im.detectar(b1);
+    check('importar: detecta títulos do Word', d1.sugestao === 'titulos' && d1.temPartes, JSON.stringify(d1));
+    const s1 = im.separar(b1, { modo: 'titulos', usarPartes: true, det: d1 });
+    check('importar: 3 capítulos em 2 partes', s1.capitulos.length === 3 && s1.capitulos[0].parte === 'Parte Um' && s1.capitulos[2].parte === 'Parte Dois', JSON.stringify(s1.capitulos.map((c) => [c.parte, c.titulo])));
+    check('importar: dedicatória fica antes do 1º capítulo', s1.antes.some((b) => b.texto === 'Para minha avó.'));
+    const r2 = await api.importar(`${out}\\capitulos.docx`);
+    const b2 = im.blocosDoHtml(r2.html);
+    const d2 = im.detectar(b2);
+    check('importar: detecta “Capítulo…” digitado', d2.sugestao === 'capitulo' && d2.caps === 3, JSON.stringify(d2));
+    check('importar: detecta quebras de página', d2.paginas === 2);
+    const s2p = im.separar(b2, { modo: 'pagina', det: d2 });
+    check('importar: separar por página usa a 1ª linha como título', s2p.capitulos.length === 2 && s2p.capitulos[0].titulo === 'CAPÍTULO DOIS', JSON.stringify(s2p.capitulos.map((c) => c.titulo)));
+    const r3 = await api.importar(`${out}\\texto.md`);
+    check('importar: markdown', im.detectar(im.blocosDoHtml(r3.html)).niveis[1] === 2 && r3.html.includes('<i>uma</i>'));
+
+    // importação completa pela janela
+    const antesN = S.book.manuscrito.length;
+    const pImp = im.importarArquivo(`${out}\\titulos.docx`);
+    await wait(400);
+    check('importar: janela de prévia', document.querySelector('.imp-list')?.querySelectorAll('.imp-cap').length === 3);
+    await api.smoke.shot('20-importar');
+    [...document.querySelectorAll('.modal-foot .btn')].find((b) => b.textContent === 'Importar').click();
+    await pImp;
+    await wait(300);
+    const partes = S.book.manuscrito.slice(antesN);
+    check('importar: cria partes, capítulos e cenas', partes.length === 2 && partes[0].tipo === 'parte' && partes[0].filhos[0].filhos.length === 2, JSON.stringify(partes.map((p) => [p.titulo, p.filhos.map((c) => [c.titulo, c.filhos.length])])));
+    const cena1 = getDoc(partes[0].filhos[0].filhos[0].id);
+    check('importar: mantém itálico', cena1.includes('<i>Diário de Bordo</i>'), cena1);
+    check('importar: dedicatória vai para Notas', S.book.notas.some((n) => n.titulo.includes('titulos')));
+    await api.smoke.shot('21-importado');
   } catch (e) {
     check('sem exceções', false, e.stack);
   }

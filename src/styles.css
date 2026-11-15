@@ -701,3 +701,16 @@ table.map th.mcol > .avatar { display: grid; }
 .lt-warn { font-size: 11px; color: var(--warn); margin-left: 4px; }
 .leitura-bar .check { margin: 0 4px; }
 body:has(#leitura-bar:not([hidden])) .toasts { bottom: 104px; }
+
+/* importar */
+.imp-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 12px; }
+.imp-opt { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.imp-opt.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.imp-opt input { accent-color: var(--accent); margin-top: 3px; }
+.imp-opt span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.imp-opt span > span { display: inline; }
+.imp-opt small { color: var(--muted); font-size: 12px; }
+.imp-list { max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; }
+.imp-cap { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--line-2); font: 14px var(--serif); }
+.imp-n { width: 26px; text-align: right; font: 12px var(--ui); color: var(--muted); }
+.imp-parte { padding: 8px 12px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); background: var(--bg); }
