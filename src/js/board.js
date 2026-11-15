@@ -5,11 +5,13 @@ import { icon } from './ui.js';
 import { avatar } from './fichas.js';
 import { tramaChips, tramaPicker, manageTramas } from './tramas.js';
 import { presentAvatars } from './presentes.js';
+import { lugarDe, momentoDe, rotuloMomento, progresso, checklist } from './cenainfo.js';
 
 let scopeId = '';
 let fStatus = '';
 let fPov = '';
 let fTrama = '';
+let fLugar = '';
 
 export function filterTrama(id) { fTrama = id || ''; scopeId = ''; render(); }
 let viewEl;
@@ -73,6 +75,9 @@ export function render() {
     h('select.input.small', { onchange: (e) => { fTrama = e.target.value; render(); } },
       h('option', { value: '' }, 'Todas as subtramas'),
       (S.book.subtramas || []).map((t) => h('option', { value: t.id, selected: fTrama === t.id }, t.nome))),
+    h('select.input.small', { onchange: (e) => { fLugar = e.target.value; render(); } },
+      h('option', { value: '' }, 'Todos os lugares'),
+      S.fichas.lugares.map((l) => h('option', { value: l.id, selected: fLugar === l.id }, l.nome))),
     h('button.btn.small.ghost', { onclick: () => manageTramas() }, icon('tag', 14), 'Subtramas…'),
     h('span.grow'),
     h('span.muted.small', 'Arraste os cartões para reorganizar. Clique no título para escrever.'),
@@ -83,14 +88,15 @@ export function render() {
   if (!ls.length) board.append(h('div.empty-state', h('p', 'Crie capítulos e cenas na barra lateral para vê-los aqui.')));
   for (const lane of ls) {
     const cards = lane.selfCard ? [lane.node] : lane.cards;
-    const visible = cards.filter((c) => (!fStatus || c.status === fStatus) && (!fPov || c.pov === fPov) && (!fTrama || (c.tramas || []).includes(fTrama)));
-    if ((fStatus || fPov || fTrama) && !visible.length) continue;
+    const visible = cards.filter((c) => (!fStatus || c.status === fStatus) && (!fPov || c.pov === fPov) && (!fTrama || (c.tramas || []).includes(fTrama)) && (!fLugar || c.lugar === fLugar));
+    if ((fStatus || fPov || fTrama || fLugar) && !visible.length) continue;
     const words = lane.node ? nodeWords(lane.node) : cards.reduce((a, c) => a + nodeWords(c), 0);
     const laneEl = h('section.lane',
       h('div.lane-head',
         lane.parts.length ? h('span.muted.small', lane.parts.join(' › ') + ' ›') : null,
         h('h3', lane.node ? lane.node.titulo : 'Cenas soltas'),
         h('span.muted.small', `${cards.length} ${cards.length === 1 ? 'cartão' : 'cartões'} · ${fmtNum(words)} palavras`),
+        lane.node?.tipo === 'capitulo' && checklist().length ? (() => { const p = progresso(lane.node); return h('span.lane-check', { class: 'lane-check' + (p.feitos === p.total ? ' done' : ''), title: 'Lista de revisão do capítulo' }, icon('check', 12), `${p.feitos}/${p.total}`); })() : null,
         lane.node ? h('button.btn.small.ghost', {
           onclick: () => { const n = addNode('manuscrito', 'cena', 'Nova cena', { parentId: lane.node.id }); render(); setTimeout(() => viewEl.querySelector(`[data-id="${n.id}"] .card-title`)?.focus(), 30); },
         }, icon('plus', 14), 'Cena') : null,
@@ -130,6 +136,7 @@ function card(node, lane) {
       h('button.icon-btn', { title: 'Abrir para escrever', onclick: () => emit('open-doc', node.id) }, icon('pen', 14)),
     ),
     (node.tramas || []).length ? h('div.card-tramas', tramaChips(node, { small: true })) : null,
+    (lugarDe(node) || momentoDe(node)) ? h('div.card-info', lugarDe(node) ? h('span', icon('pin', 11), lugarDe(node).nome) : null, momentoDe(node) ? h('span', icon('clock', 11), rotuloMomento(momentoDe(node))) : null) : null,
     h('textarea.card-syn', {
       placeholder: 'Resumo da cena…',
       value: node.sinopse || '',

@@ -194,6 +194,7 @@ export async function runSmoke(app) {
     check('diálogo: meia-risca do narrador', tipos('— Ninguém viu — disse Ana –, eu juro.').includes('hifen'));
     check('diálogo: aspas sem fechar', tipos('Ele disse “sim e saiu.').includes('aspas'));
     check('diálogo: narração com maiúscula depois do ponto é válida', tipos('— Olá. — Ela saiu.').length === 0);
+    check('diálogo: fala depois da narração', dl.analyzePara('Ana sorriu. — Ótimo.').fala.length === 1 && dl.analyzePara('Ana sorriu. Era tarde.').fala.length === 0);
     const ds = dl.dialogStats([c4.id]);
     check('diálogo: porcentagem', ds.pct > 0.3 && ds.pct < 0.9, `${Math.round(ds.pct * 100)}%`);
     app.setView('escrever');
@@ -292,6 +293,76 @@ export async function runSmoke(app) {
     console.log(`leitura avançou até a frase ${lt.estadoLeitura().idx + 1}`);
     lt.fecharLeitura();
     check('leitura: fechar tira o destaque', !CSS.highlights.has('leitura'));
+
+    // ---------- glossário ----------
+    S.fichas.termos.push({ id: 'f-aeth', nome: 'aetherita', apelidos: 'aetheritas', tipo: 'Magia', definicao: 'Pedra que guarda a luz do farol.' });
+    markFichas();
+    setDoc(c3.id, '<p>A tempestade chegou de madrugada. Tom acordou com o barulho.</p><p>A aeterita brilhava na mesa, e a aetherita também.</p>');
+    check('glossário: termo errado em minúscula', an.typoFor('aeterita') === 'aetherita', String(an.typoFor('aeterita')));
+    check('glossário: termo certo não é marcado', an.typoFor('aetherita') === null && an.typoFor('aetheritas') === null);
+    check('glossário: palavra comum não é marcada', an.typoFor('tempestade') === null && an.typoFor('mesa') === null);
+    app.setView('fichas');
+    fx.showFicha('f-aeth');
+    await wait(200);
+    check('glossário: aba nas fichas', document.querySelector('.f-cat')?.textContent === 'Termo');
+    await api.smoke.shot('22-glossario');
+
+    // ---------- lugar e momento da cena ----------
+    const ci = await import('./cenainfo.js');
+    app.setView('escrever');
+    ed.open(c3.id);
+    await wait(100);
+    [...ed.head.querySelectorAll('.chip')].find((b) => b.textContent === 'Lugar').click();
+    await wait(100);
+    [...document.querySelectorAll('.trama-pick .tp-row')].find((b) => b.textContent.includes('Farol')).click();
+    await wait(100);
+    check('lugar: escolher lugar da cena', c3.lugar === 'f-farol');
+    [...ed.head.querySelectorAll('.chip')].find((b) => b.textContent === 'Momento').click();
+    await wait(100);
+    [...document.querySelectorAll('.momento-pick .tp-row')].find((b) => b.textContent.includes('Ana volta')).click();
+    await wait(100);
+    check('momento: ligar à linha do tempo', ci.momentoDe(c3)?.titulo === 'Ana volta para a cidade' && S.tempo.find((e) => e.titulo === 'Ana volta para a cidade').cena === c3.id);
+    check('momento: chip mostra o ano', [...ed.head.querySelectorAll('.chip')].some((b) => b.textContent.includes('2024')));
+    const m4 = mp.buildMap({ tipo: 'lugares', porCena: true, limite: 2 });
+    check('lugar: conta no mapa de lugares', m4.data.find((r) => r.node.id === c3.id).cells['f-farol'].marcado === true);
+
+    // ---------- lista de revisão ----------
+    check('revisão: capítulo da cena', ci.capituloDe(c3.id)?.id === cap2.id);
+    [...ed.head.querySelectorAll('.chip')].find((b) => b.textContent.startsWith('Revisão')).click();
+    await wait(100);
+    document.querySelector('.trama-pick input[type=checkbox]').click();
+    await wait(100);
+    check('revisão: marcar item do capítulo', cap2.checks?.['k-voz'] === true && ci.progresso(cap2).feitos === 1);
+    await api.smoke.shot('23-cabecalho-cena');
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+    // ---------- quem fala ----------
+    const c5 = addNode('manuscrito', 'cena', 'Conversa', { parentId: cap2.id });
+    setDoc(c5.id, '<p>— Você vem? — perguntou Ana.</p><p>— Não sei — respondeu Tomás.</p><p>— Vem, sim — disse ela.</p><p>— Está bem.</p><p>Ana sorriu. — Ótimo.</p>');
+    const sp = dl.speakerStats([c5.id]);
+    const falasDe = (id) => sp.lista.find((s) => s.ficha.id === id)?.falas || 0;
+    check('quem fala: Ana tem 3 falas', falasDe('f-ana') === 3, JSON.stringify(sp.lista.map((s) => [s.ficha.nome, s.falas, s.inferidas])));
+    check('quem fala: Tomás tem 2 (1 deduzida)', falasDe('f-tom') === 2 && sp.lista.find((s) => s.ficha.id === 'f-tom').inferidas === 1);
+    check('quem fala: nenhuma sem dono', sp.sem.falas === 0);
+    an.openBookReview(c5.id, 'falas');
+    await wait(200);
+    check('quem fala: aba aparece', document.querySelectorAll('.sp-row:not(.head)').length >= 2);
+    await api.smoke.shot('24-quem-fala');
+    document.querySelector('.modal-head .icon-btn').click();
+
+    // ---------- ver como impresso ----------
+    const ex = await import('./export.js');
+    const prev = await ex.previewPrint({ fecharEm: 1500 });
+    check('prévia impressa: abre com páginas', prev?.paginas >= 3, String(prev?.paginas));
+    await wait(1800);
+
+    // metas com a lista de revisão
+    app.setView('metas');
+    await wait(200);
+    check('metas: tabela da lista de revisão', document.querySelectorAll('table.chk tbody tr').length >= 2);
+    const chkScroll = document.querySelector('.chk-scroll'); chkScroll?.scrollIntoView();
+    await wait(100);
+    await api.smoke.shot('25-metas-revisao');
 
     // quadro
     app.setView('quadro');

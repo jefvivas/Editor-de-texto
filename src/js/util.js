@@ -1,5 +1,13 @@
 // Utilitários gerais da interface.
 
+// Itens vazios (null/false) nunca devem virar o texto "null" na tela.
+for (const proto of [Element.prototype, DocumentFragment.prototype]) {
+  for (const m of ['append', 'prepend', 'replaceChildren']) {
+    const orig = proto[m];
+    proto[m] = function (...items) { return orig.apply(this, items.filter((x) => x != null && x !== false)); };
+  }
+}
+
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 

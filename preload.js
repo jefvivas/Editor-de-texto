@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   backup: { run: inv('backup:run') },
   exportar: inv('export:save'),
   importar: inv('import:pick'),
+  previa: inv('preview:open'),
   onFlush: (cb) => ipcRenderer.on('app:flush', async () => {
     try { await cb(); } finally { ipcRenderer.send('app:flushed'); }
   }),

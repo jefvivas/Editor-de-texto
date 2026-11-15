@@ -3,7 +3,7 @@
 import { h, htmlToText, wordsIn, fmtNum, STOPWORDS } from './util.js';
 import { S, on, emit, getDoc, walkGen, findNode, nodeWords, bookWords, markBook, allFichas, fichaNames, nodePath } from './store.js';
 import { modal, popover, closePopover, icon, toast } from './ui.js';
-import { renderDialogTab } from './dialogos.js';
+import { renderDialogTab, renderSpeakersTab } from './dialogos.js';
 
 const lower = (s) => s.toLocaleLowerCase('pt-BR');
 const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '');
@@ -63,20 +63,45 @@ const lowerSets = new Map(); // id -> { html, set } palavras que aparecem em min
 
 function buildIndex() {
   const tokens = new Map();
+  const exact = new Set();
   for (const f of allFichas()) {
+    const termo = f._cat === 'termos';
     for (const nome of fichaNames(f)) {
       for (const t of nome.split(/\s+/)) {
-        if (t.length < 3 || !/^\p{Lu}/u.test(t)) continue;
-        tokens.set(lower(t), { tok: t, lower: lower(t), plain: plain(lower(t)), ficha: f.id });
+        exact.add(lower(t));
+        // nomes próprios: só os que começam com maiúscula; termos do glossário: qualquer um com 4+ letras
+        if (termo ? t.length < 4 : (t.length < 3 || !/^\p{Lu}/u.test(t))) continue;
+        tokens.set(lower(t), { tok: t, lower: lower(t), plain: plain(lower(t)), ficha: f.id, termo });
       }
     }
   }
   idx = {
     tokens: [...tokens.values()],
-    exact: new Set(tokens.keys()),
+    termos: [...tokens.values()].filter((t) => t.termo),
+    exact,
     ignorados: new Set((S.book.config.nomesIgnorados || []).map(lower)),
   };
   cache.clear();
+}
+
+/** Quantas vezes a palavra (em minúscula) aparece no livro. */
+function lowerCount(lw) {
+  let n = 0;
+  for (const { node } of [...walkGen(S.book.manuscrito), ...walkGen(S.book.notas)]) {
+    const html = getDoc(node.id);
+    let c = lowerSets.get(node.id);
+    if (!c || c.html !== html) {
+      const set = new Set();
+      const counts = new Map();
+      for (const m of wordsIn(htmlToText(html))) {
+        if (/^\p{Ll}/u.test(m[0])) { set.add(m[0]); counts.set(m[0], (counts.get(m[0]) || 0) + 1); }
+      }
+      c = { html, set, counts };
+      lowerSets.set(node.id, c);
+    }
+    n += c.counts.get(lw) || 0;
+  }
+  return n;
 }
 on('fichas-changed', () => { idx = null; cache.clear(); });
 on('doc-changed', () => cache.clear());
@@ -84,18 +109,7 @@ on('revisao-changed', () => { idx = null; cache.clear(); });
 
 /** A palavra aparece em minúscula em algum texto? Então é palavra comum, não nome. */
 function isCommonWord(lw) {
-  for (const { node } of [...walkGen(S.book.manuscrito), ...walkGen(S.book.notas)]) {
-    const html = getDoc(node.id);
-    let c = lowerSets.get(node.id);
-    if (!c || c.html !== html) {
-      const set = new Set();
-      for (const m of wordsIn(htmlToText(html))) if (/^\p{Ll}/u.test(m[0])) set.add(m[0]);
-      c = { html, set };
-      lowerSets.set(node.id, c);
-    }
-    if (c.set.has(lw)) return true;
-  }
-  return false;
+  return lowerCount(lw) > 0;
 }
 
 function lev(a, b, max) {
@@ -120,15 +134,17 @@ function lev(a, b, max) {
  * Ex.: "Tomaz" ou "Tomas" quando existe "Tomás".
  */
 export function typoFor(word) {
-  if (!S.book || word.length < 3 || !/^\p{Lu}/u.test(word)) return null;
+  if (!S.book || word.length < 3) return null;
+  const maiuscula = /^\p{Lu}/u.test(word);
   if (cache.has(word)) return cache.get(word);
   if (!idx) buildIndex();
+  if (!maiuscula && (!idx.termos.length || word.length < 4)) return null;
   let res = null;
   const lw = lower(word);
   if (idx.tokens.length && !idx.exact.has(lw) && !idx.ignorados.has(lw)) {
     const pw = plain(lw);
     let bestD = 99;
-    for (const t of idx.tokens) {
+    for (const t of maiuscula ? idx.tokens : idx.termos) {
       if (Math.abs(t.lower.length - lw.length) > 2) continue;
       let d;
       if (t.plain === pw) d = 0.5; // só o acento é diferente
@@ -141,7 +157,9 @@ export function typoFor(word) {
       }
       if (d < bestD) { bestD = d; res = t.tok; }
     }
-    if (res && bestD >= 1 && isCommonWord(lw)) res = null;
+    if (res && maiuscula && bestD >= 1 && isCommonWord(lw)) res = null;
+    // em minúscula, uma palavra que aparece muitas vezes é palavra da língua, não erro de digitação
+    if (res && !maiuscula && lowerCount(lw) >= 3) res = null;
   }
   cache.set(word, res);
   return res;
@@ -280,7 +298,7 @@ export function openBookReview(currentId, aba) {
     largura: 760,
     corpo: (body, close) => {
       const draw = () => {
-        const tabs = h('div.seg', [['palavras', 'Palavras mais usadas'], ['expressoes', 'Expressões repetidas'], ['nomes', 'Nomes escritos diferente'], ['dialogos', 'Diálogos']].map(([k, l]) => h('button', {
+        const tabs = h('div.seg', [['palavras', 'Palavras mais usadas'], ['expressoes', 'Expressões repetidas'], ['nomes', 'Nomes escritos diferente'], ['dialogos', 'Diálogos'], ['falas', 'Quem fala']].map(([k, l]) => h('button', {
           class: estado.aba === k ? 'on' : '', onclick: () => { estado.aba = k; draw(); },
         }, l)));
         const content = h('div.rv-content');
@@ -302,6 +320,8 @@ export function openBookReview(currentId, aba) {
           const { total, lista } = phraseFrequency(ids);
           content.append(h('p.muted.small', 'Grupos de 2 ou 3 palavras que aparecem mais de uma vez. Bom para achar cacoetes como “deu de ombros” ou “de repente”.'));
           content.append(freqTable(lista, total, close, 'Nenhuma expressão se repete por enquanto.', 'Expressão'));
+        } else if (estado.aba === 'falas') {
+          renderSpeakersTab(content, ids, close);
         } else if (estado.aba === 'dialogos') {
           renderDialogTab(content, close);
         } else {

@@ -104,6 +104,7 @@ function createWindow() {
           { label: 'Personagem', click: send('personagens') },
           { label: 'Lugar', click: send('lugares') },
           { label: 'Objeto', click: send('objetos') },
+          { label: 'Termo do glossário', click: send('termos') },
         ],
       });
     }
@@ -236,6 +237,24 @@ ipcMain.handle('img:read', async (_e, rel) => {
     const ext = path.extname(rel).slice(1).replace('jpg', 'jpeg');
     return `data:image/${ext};base64,${buf.toString('base64')}`;
   } catch { return null; }
+});
+
+// ---------- prévia do livro impresso ----------
+ipcMain.handle('preview:open', async (_e, payload) => {
+  const pdf = await renderPdf(payload);
+  const paginas = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+  const f = path.join(app.getPath('temp'), `escrivaninha-previa-${Date.now()}.pdf`);
+  await fsp.writeFile(f, pdf);
+  const pw = new BrowserWindow({
+    width: 860, height: 1000, title: `Prévia — ${payload.titulo}`, autoHideMenuBar: true,
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    webPreferences: { plugins: true, sandbox: true },
+  });
+  pw.on('page-title-updated', (e) => e.preventDefault());
+  pw.on('closed', () => { fsp.rm(f, { force: true }).catch(() => {}); });
+  await pw.loadFile(f);
+  if (payload.fecharEm) setTimeout(() => { if (!pw.isDestroyed()) pw.close(); }, payload.fecharEm);
+  return { paginas };
 });
 
 // ---------- importar do Word / texto ----------
@@ -393,9 +412,9 @@ function runSmoke() {
   ipcMain.handle('smoke:shot', async (_e, name) => {
     win.moveTop();
     win.webContents.invalidate();
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 400));
     let img;
-    try { img = await win.webContents.capturePage(); } catch (err) { console.log('captura falhou: ' + name + ' ' + err.message); return null; }
+    try { await win.webContents.capturePage(); await new Promise((r) => setTimeout(r, 250)); img = await win.webContents.capturePage(); } catch (err) { console.log('captura falhou: ' + name + ' ' + err.message); return null; }
     const f = path.join(out, name + '.png');
     await fsp.writeFile(f, img.toPNG());
     return f;

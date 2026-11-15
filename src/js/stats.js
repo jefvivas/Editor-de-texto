@@ -2,6 +2,10 @@
 import { h, fmtNum, today } from './util.js';
 import { S, on, markBook, bookWords, todayWords, nodeWords, STATUS, walkGen } from './store.js';
 import { bookPages, readingInfo, FORMATOS_PAGINA } from './analise.js';
+import { checklist, progresso, editChecklist } from './cenainfo.js';
+import { previewPrint } from './export.js';
+import { icon } from './ui.js';
+import { bookRows, emit } from './store.js';
 
 let viewEl;
 export function initStats(el) {
@@ -73,7 +77,7 @@ export function render() {
   const totalItems = Object.values(statusCount).reduce((a, b) => a + b, 0) || 1;
 
   viewEl.replaceChildren(h('div.stats-scroll', h('div.stats',
-    h('div.view-toolbar.flat', h('h2', 'Metas e progresso')),
+    h('div.view-toolbar.flat', h('h2', 'Metas e progresso'), h('span.grow'), h('button.btn.small', { onclick: () => previewPrint() }, icon('book', 14), 'Ver como impresso')),
     h('div.kpis',
       kpi('Palavras no livro', fmtNum(total), meta ? `de ${fmtNum(meta)} (${Math.round((total / meta) * 100)}%)` : 'defina uma meta abaixo', meta ? (total / meta) * 100 : null),
       kpi('Hoje', fmtNum(hoje), diaria ? (hoje >= diaria ? 'meta do dia batida' : `faltam ${fmtNum(diaria - hoje)} para a meta`) : 'sem meta diária', diaria ? (hoje / diaria) * 100 : null),
@@ -113,5 +117,39 @@ export function render() {
         ),
       ),
     ),
+    revisaoCard(),
   )));
+}
+
+/** Tabela capítulos × itens da lista de revisão. */
+function revisaoCard() {
+  const itens = checklist();
+  const caps = bookRows(false).filter((r) => !r.header).map((r) => r.node);
+  const box = h('div.card-box',
+    h('div.box-head', h('h3', 'Lista de revisão por capítulo'),
+      h('span.muted.small', caps.length ? `${caps.filter((c) => progresso(c).feitos === itens.length && itens.length).length} de ${caps.length} capítulos completos` : ''),
+      h('span.grow'),
+      h('button.link.small', { onclick: () => editChecklist() }, 'Editar itens…')));
+  if (!itens.length || !caps.length) {
+    box.append(h('p.muted.small', itens.length ? 'Crie capítulos para usar a lista.' : 'A lista está vazia. Clique em “Editar itens…” para criar os passos da sua revisão.'));
+    return box;
+  }
+  const table = h('table.chk');
+  table.append(h('thead', h('tr', h('th', 'Capítulo'), itens.map((i) => h('th.chk-col', { title: i.texto }, h('span', i.texto))), h('th', ''))));
+  const tb = h('tbody');
+  for (const c of caps) {
+    const p = progresso(c);
+    tb.append(h('tr',
+      h('td.chk-name', h('button.link-plain', { onclick: () => emit('open-doc', (c.filhos?.[0] || c).id) }, c.titulo)),
+      itens.map((i) => h('td.chk-cell', h('input', {
+        type: 'checkbox', checked: !!c.checks?.[i.id], title: i.texto,
+        onchange: (e) => { (c.checks ||= {})[i.id] = e.target.checked; markBook(); emit('tree-changed'); render(); },
+      }))),
+      h('td.chk-p', { class: 'chk-p' + (p.feitos === p.total ? ' done' : '') }, `${p.feitos}/${p.total}`),
+    ));
+  }
+  tb.append(h('tr.chk-total', h('td', 'Feito em'), itens.map((i) => h('td.chk-cell', `${caps.filter((c) => c.checks?.[i.id]).length}/${caps.length}`)), h('td')));
+  table.append(tb);
+  box.append(h('div.chk-scroll', table));
+  return box;
 }

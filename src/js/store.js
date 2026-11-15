@@ -47,6 +47,14 @@ export const DEFAULT_MACROS = [
   },
 ];
 
+export const DEFAULT_CHECKLIST = [
+  { id: 'k-voz', texto: 'Li em voz alta' },
+  { id: 'k-dialogos', texto: 'Conferi os diálogos' },
+  { id: 'k-repeticoes', texto: 'Cortei repetições e palavras demais' },
+  { id: 'k-fatos', texto: 'Conferi nomes, datas e fatos' },
+  { id: 'k-ortografia', texto: 'Revisei a ortografia' },
+];
+
 export const STATUS = {
   ideia: { nome: 'Ideia', cor: '#9a948a' },
   rascunho: { nome: 'Rascunho', cor: '#c98a2b' },
@@ -67,7 +75,7 @@ export const S = {
   dir: null,
   book: null,
   docs: new Map(), // id -> html
-  fichas: { personagens: [], lugares: [], objetos: [] },
+  fichas: { personagens: [], lugares: [], objetos: [], termos: [] },
   tempo: [],
   dirtyDocs: new Set(),
   dirty: { book: false, fichas: false, tempo: false },
@@ -94,6 +102,7 @@ function blankBook(titulo, autor) {
     comentarios: {},
     macros: structuredClone(DEFAULT_MACROS),
     subtramas: [],
+    checklist: structuredClone(DEFAULT_CHECKLIST),
     metas: { livro: 80000, diaria: 1000, prazo: '' },
     dias: {},
     config: { ...DEFAULT_CONFIG },
@@ -108,7 +117,7 @@ export async function createProject(parentDir, titulo, autor) {
   S.dir = r.dir;
   S.book = blankBook(titulo, autor);
   S.docs = new Map();
-  S.fichas = { personagens: [], lugares: [], objetos: [] };
+  S.fichas = { personagens: [], lugares: [], objetos: [], termos: [] };
   S.tempo = [];
   for (const n of walk(S.book.manuscrito).concat(walk(S.book.notas))) S.docs.set(n.id, '<p></p>');
   S.docs.set(S.book.notas[0].id, '<p>Use as notas para pesquisa, ideias e lembretes. Abra uma nota ao lado do texto com o botão <b>Dividir tela</b>.</p>');
@@ -126,14 +135,14 @@ export async function openProject(dir) {
   const raw = await api.fs.read('livro.json');
   const book = JSON.parse(raw);
   S.book = {
-    manuscrito: [], notas: [], lixeira: [], comentarios: {}, macros: [], subtramas: [], metas: { livro: 80000, diaria: 1000, prazo: '' }, dias: {},
+    manuscrito: [], notas: [], lixeira: [], comentarios: {}, macros: [], subtramas: [], checklist: structuredClone(DEFAULT_CHECKLIST), metas: { livro: 80000, diaria: 1000, prazo: '' }, dias: {},
     ...book,
     config: { ...DEFAULT_CONFIG, ...(book.config || {}) },
   };
   const textos = await api.fs.readAll('textos', '.html');
   S.docs = new Map(Object.entries(textos));
   for (const n of allNodes()) if (!S.docs.has(n.id)) S.docs.set(n.id, '<p></p>');
-  try { S.fichas = { personagens: [], lugares: [], objetos: [], ...JSON.parse(await api.fs.read('fichas.json') || '{}') }; } catch { S.fichas = { personagens: [], lugares: [], objetos: [] }; }
+  try { S.fichas = { personagens: [], lugares: [], objetos: [], termos: [], ...JSON.parse(await api.fs.read('fichas.json') || '{}') }; } catch { S.fichas = { personagens: [], lugares: [], objetos: [], termos: [] }; }
   try { S.tempo = JSON.parse(await api.fs.read('linha-do-tempo.json') || '[]'); } catch { S.tempo = []; }
   S.dirtyDocs.clear();
   S.dirty = { book: false, fichas: false, tempo: false };
@@ -400,10 +409,11 @@ export function allFichas() {
     ...S.fichas.personagens.map((f) => ({ ...f, _cat: 'personagens' })),
     ...S.fichas.lugares.map((f) => ({ ...f, _cat: 'lugares' })),
     ...S.fichas.objetos.map((f) => ({ ...f, _cat: 'objetos' })),
+    ...(S.fichas.termos || []).map((f) => ({ ...f, _cat: 'termos' })),
   ];
 }
 export function findFicha(id) {
-  for (const cat of ['personagens', 'lugares', 'objetos']) {
+  for (const cat of ['personagens', 'lugares', 'objetos', 'termos']) {
     const f = S.fichas[cat].find((x) => x.id === id);
     if (f) return { ficha: f, cat };
   }

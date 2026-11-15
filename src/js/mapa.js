@@ -5,7 +5,7 @@ import { S, on, emit, getDoc, bookRows, fichaNames, nodeWords } from './store.js
 import { icon } from './ui.js';
 import { avatar } from './fichas.js';
 
-const TIPOS = { personagens: 'Personagens', lugares: 'Lugares', objetos: 'Objetos', subtramas: 'Subtramas' };
+const TIPOS = { personagens: 'Personagens', lugares: 'Lugares', objetos: 'Objetos', termos: 'Glossário', subtramas: 'Subtramas' };
 const opts = { tipo: 'personagens', porCena: false, limite: 5, ordem: 'total' };
 let viewEl;
 
@@ -41,7 +41,7 @@ export function buildMap({ tipo = opts.tipo, porCena = opts.porCena, limite = op
       if (c.trama) n = r.nodes.filter((x) => (x.tramas || []).includes(c.id)).length;
       else if (c.re) n = (r.text.match(c.re) || []).length;
       const pov = tipo === 'personagens' && r.povs.has(c.id);
-      const marcado = tipo === 'personagens' && r.presentes.has(c.id);
+      const marcado = (tipo === 'personagens' && r.presentes.has(c.id)) || (tipo === 'lugares' && r.nodes.some((x) => x.lugar === c.id));
       r.cells[c.id] = { n, pov, marcado, on: n > 0 || pov || marcado };
     }
   }
@@ -144,7 +144,7 @@ export function render() {
   body.append(h('div.map-legend',
     h('span', h('i.cell-dot.l1'), 'aparece'), h('span', h('i.cell-dot.l3'), 'aparece muito'),
     opts.tipo === 'personagens' ? h('span', h('i.cell-dot.l2.pov'), 'ponto de vista') : null,
-    opts.tipo === 'personagens' ? h('span', h('i.cell-dot.l2.marcado'), 'marcado na cena (sem o nome no texto)') : null,
+    opts.tipo === 'personagens' || opts.tipo === 'lugares' ? h('span', h('i.cell-dot.l2.marcado'), 'marcado na cena (sem o nome no texto)') : null,
     h('span', h('i.cell-gap'), 'ausência longa'),
   ));
 

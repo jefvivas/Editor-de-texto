@@ -71,3 +71,12 @@ O botão **Revisão** (na barra acima do texto) mostra as palavras e as express�
 - **Na cena** (cabeçalho de cada cena): marque os personagens presentes, inclusive os que não são chamados pelo nome ("ela", "o irmão"). Quem aparece no texto vem indicado, com um botão para marcar todos de uma vez. O Mapa, a ficha ("Aparece em") e os cartões do Quadro contam essa presença.
 - **Ouvir** (barra acima do texto, ou Ctrl+Shift+L): lê o texto a partir do cursor, frase por frase, destacando a frase atual. Clique numa frase para pular para ela. Dá para escolher a voz e a velocidade e continuar sozinho para o próximo texto do manuscrito. As vozes são as do Windows; para instalar mais, vá em Configurações do Windows → Hora e idioma → Fala → Adicionar vozes.
 - **Máquina de escrever** agora fica em Configurações → Página de escrita.
+
+## Importar, glossário, lugar e momento, revisão por capítulo, quem fala, prévia
+
+- **Importar do Word**: barra lateral → "+" do Manuscrito → *Importar do Word…* (ou, na tela inicial, *Criar a partir do Word…*). Aceita .docx, .txt e .md. Mostra uma prévia e deixa escolher como separar os capítulos: pelos estilos de título do Word, pelas linhas "Capítulo…", pelas quebras de página ou sem separar. As quebras "* * *" viram cenas; itálico e negrito são mantidos; o que vem antes do primeiro capítulo vai para Notas. Imagens, notas de rodapé e tabelas não entram.
+- **Glossário** (Fichas → Glossário): palavras inventadas do seu mundo. Ficam sublinhadas no texto, e as escritas diferente ("aeterita" no lugar de "aetherita") ficam em vermelho, como os nomes.
+- **Lugar e momento**: no cabeçalho da cena, escolha o lugar (ficha de lugar) e o momento (evento da linha do tempo). Aparecem nos cartões do Quadro, que filtra por lugar, e o Mapa de lugares conta a cena.
+- **Lista de revisão**: no cabeçalho da cena, "Revisão 0/5" marca os passos do capítulo. Em Metas há a tabela de todos os capítulos. Os itens são editáveis.
+- **Quem fala**: Revisão → Quem fala. Palavras e falas de cada personagem, deduzidas pelo comentário do narrador, pelo nome perto da fala e pela alternância numa conversa a dois.
+- **Ver como impresso**: ícone de livro no topo, ou Metas → *Ver como impresso*. Abre o livro paginado no formato escolhido em Metas. Os capítulos começam numa página nova, mas não necessariamente na da direita.

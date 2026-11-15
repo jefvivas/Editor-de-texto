@@ -18,7 +18,7 @@ import { filterTrama } from './board.js';
 import { initLeitura, alternar as alternarLeitura, fecharLeitura, estadoLeitura } from './leitura.js';
 import { importarArquivo } from './importar.js';
 import { openHistory } from './history.js';
-import { openExport } from './export.js';
+import { openExport, previewPrint } from './export.js';
 
 let mainEd;
 let sideEd;
@@ -158,6 +158,7 @@ function wireOnce() {
   $('#btn-find').addEventListener('click', () => { setView('escrever'); openFind(); });
   $('#btn-macros').addEventListener('click', (e) => macroMenu(e.currentTarget));
   $('#btn-export').addEventListener('click', () => openExport(mainEd.docId));
+  $('#btn-preview').addEventListener('click', () => previewPrint());
   $('#btn-settings').addEventListener('click', () => openSettings());
   $('#btn-theme').addEventListener('click', async () => {
     const cur = document.documentElement.dataset.theme || 'claro';
@@ -191,6 +192,7 @@ function wireOnce() {
   });
   on('show-board-trama', (id) => { setView('quadro'); filterTrama(id); });
   on('import', () => { saveAll().then(() => importarArquivo()); });
+  on('show-view', (v) => setView(v));
   on('find-word', ({ buscar, id }) => { setView('escrever'); if (id) openDoc(id); openFindWith({ buscar, id }); });
   on('run-macro', ({ macro, escopo }) => runMacro(macro, escopo));
   $('#btn-review').addEventListener('click', () => openBookReview(mainEd.docId));

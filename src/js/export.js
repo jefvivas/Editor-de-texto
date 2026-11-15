@@ -101,6 +101,40 @@ export async function doExport(destino) {
 }
 export function setExportOptions(o) { Object.assign(opts, o); }
 
+const TAMANHOS = {
+  '14x21': { width: 5.51, height: 8.27 },
+  '16x23': { width: 6.3, height: 9.06 },
+  a5: 'A5',
+  bolso: { width: 4.33, height: 7.09 },
+  manuscrito: 'A4',
+};
+
+/** Abre o livro paginado, no formato escolhido em Metas, numa janela de prévia. */
+export async function previewPrint({ fecharEm } = {}) {
+  for (const e of editors) e.save();
+  await flush();
+  const antes = { ...opts };
+  Object.assign(opts, { escopo: '', rosto: true, titulosCena: false });
+  try {
+    const secs = compile();
+    if (!secs.some((s) => s.html)) { toast('O livro ainda não tem texto para mostrar.'); return null; }
+    toast('Montando a prévia…', { tempo: 1500 });
+    const r = await api.previa({
+      html: toHtmlDoc(secs, true),
+      tamanho: TAMANHOS[S.book.config.formatoPagina] || TAMANHOS['14x21'],
+      titulo: S.book.titulo,
+      fecharEm,
+    });
+    return r;
+  } catch (e) {
+    console.error(e);
+    toast('Não foi possível montar a prévia: ' + e.message, { tipo: 'err' });
+    return null;
+  } finally {
+    Object.assign(opts, antes);
+  }
+}
+
 // ---------- montagem do livro ----------
 // Seções: { nivel: 0 parte | 1 capítulo | 2 cena, titulo, html, quebraAntes }
 function compile() {

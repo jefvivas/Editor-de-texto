@@ -8,6 +8,7 @@
 //   · aspas abertas precisam ser fechadas.
 import { h, htmlToText, countWords, fmtNum } from './util.js';
 import { S, on, emit, getDoc, walkGen, bookRows, nodePath } from './store.js';
+import { fichaRegex, avatar } from './fichas.js';
 import { icon, popover, closePopover } from './ui.js';
 
 let styleCache = null;
@@ -39,7 +40,15 @@ export function analyzePara(text, style = bookStyle()) {
   const lead = text.length - text.trimStart().length;
   const rest = text.slice(lead);
 
-  if (rest && startsDash(rest)) {
+  // Onde a fala começa: no início do parágrafo ("— Vamos") ou depois da narração ("Ana sorriu. — Vamos").
+  const comeca = rest && startsDash(rest);
+  let inicio = comeca ? lead : -1;
+  if (!comeca) {
+    const meio = /[.!?…:]\s+([—–])\s?(?=\S)/u.exec(text);
+    if (meio) inicio = meio.index + meio[0].indexOf(meio[1]);
+  }
+
+  if (comeca) {
     const temEsp = /\s/.test(text[lead + 1] || '');
     if (rest[0] !== '—') {
       prob.push({ s: lead, e: lead + 1, tipo: 'hifen', msg: 'A fala começa com hífen (-) ou meia-risca (–). O certo é o travessão (—).', fix: '—' });
@@ -51,11 +60,13 @@ export function analyzePara(text, style = bookStyle()) {
     if (minoria(style.trav, style.trav + style.aspas)) {
       prob.push({ s: lead, e: lead + 1, tipo: 'estilo', msg: 'A maior parte do livro usa aspas nas falas; aqui foi usado travessão.', fix: null });
     }
+  }
+  if (inicio >= 0) {
     // Alterna fala / narrador a cada travessão cercado de espaço.
     let isFala = true;
-    let segStart = lead + 1;
+    let segStart = inicio + 1;
     const re = /\s([—–]|-(?=\s))\s?/g;
-    re.lastIndex = lead + 1;
+    re.lastIndex = inicio + 1;
     let m;
     while ((m = re.exec(text))) {
       const dash = m.index + m[0].indexOf(m[1]);
@@ -194,3 +205,86 @@ function snippet(t, s) {
   return (a ? '…' : '') + t.slice(a, s + 60) + (t.length > s + 60 ? '…' : '');
 }
 
+
+// =================== quem fala ===================
+
+const VERBOS = 'disse|diz|perguntou|pergunta|respondeu|responde|gritou|grita|sussurrou|sussurra|falou|fala|murmurou|murmura|exclamou|retrucou|retruca|completou|continuou|explicou|insistiu|comentou|declarou|berrou|afirmou|indagou|questionou|repetiu|concordou|protestou|resmungou|riu|suspirou|interrompeu|chamou|avisou|lembrou|emendou|acrescentou|ordenou|implorou|confessou|admitiu';
+const RE_VERBO = new RegExp(`(?<![\p{L}])(?:${VERBOS})\s+(?:(?:o|a)\s+)?([\p{L}]+)`, 'giu');
+const PRONOMES = new Set(['ela', 'ele', 'elas', 'eles', 'você', 'eu', 'nós']);
+
+/**
+ * Atribui cada fala a um personagem.
+ * 1) nome logo depois do verbo do narrador ("— Vamos — disse Ana");
+ * 2) senão, o primeiro nome de personagem fora das falas ("Ana olhou. — Vamos?");
+ * 3) senão, numa conversa a dois, alterna com quem falou antes ("disse ela").
+ */
+export function speakerStats(ids) {
+  const style = bookStyle();
+  const people = S.fichas.personagens.map((p) => ({ p, re: fichaRegex(p) })).filter((x) => x.re);
+  const byName = (word) => people.find(({ re }) => { re.lastIndex = 0; const m = re.exec(word); return m && m.index === 0; })?.p.id || null;
+  const st = new Map(people.map(({ p }) => [p.id, { ficha: p, palavras: 0, falas: 0, inferidas: 0 }]));
+  const sem = { palavras: 0, falas: 0 };
+  let total = 0;
+  for (const id of ids) {
+    let prev = [];
+    for (const line of htmlToText(getDoc(id)).split('\n')) {
+      if (!line.trim()) continue;
+      const r = analyzePara(line, style);
+      if (!r.fala.length || !r.falaWords) { prev = []; continue; }
+      const inFala = (i) => r.fala.some(([s, e]) => i >= s && i < e);
+      let quem = null;
+      let pronome = false;
+      RE_VERBO.lastIndex = 0;
+      for (const m of line.matchAll(RE_VERBO)) {
+        if (inFala(m.index)) continue;
+        const depois = line.slice(m.index + m[0].length - m[1].length);
+        if (PRONOMES.has(m[1].toLocaleLowerCase('pt-BR'))) { pronome = true; break; }
+        quem = byName(depois);
+        if (quem) break;
+      }
+      if (!quem && !pronome) {
+        let pos = Infinity;
+        for (const { p, re } of people) {
+          re.lastIndex = 0;
+          let m;
+          while ((m = re.exec(line))) { if (!inFala(m.index)) { if (m.index < pos) { pos = m.index; quem = p.id; } break; } }
+        }
+      }
+      let inferida = false;
+      if (!quem && prev.length >= 2 && prev.at(-1) && prev.at(-2) && prev.at(-1) !== prev.at(-2)) { quem = prev.at(-2); inferida = true; }
+      total += r.falaWords;
+      if (quem && st.has(quem)) {
+        const s = st.get(quem);
+        s.palavras += r.falaWords; s.falas++; if (inferida) s.inferidas++;
+      } else { sem.palavras += r.falaWords; sem.falas++; }
+      prev.push(quem);
+    }
+  }
+  return { lista: [...st.values()].filter((s) => s.falas).sort((a, b) => b.palavras - a.palavras), sem, total };
+}
+
+export function renderSpeakersTab(container, ids, close) {
+  if (!S.fichas.personagens.length) {
+    container.append(h('div.empty-state', h('p', 'Crie fichas de personagens para o programa saber quem está falando.')));
+    return;
+  }
+  const { lista, sem, total } = speakerStats(ids);
+  container.append(h('p.muted.small', 'Quem fala cada fala é deduzido pelo comentário do narrador (“— Vamos — disse Ana”), pelo nome perto da fala e, em conversas a dois, pela alternância. É uma estimativa.'));
+  if (!total) { container.append(h('div.empty-state', h('p', 'Nenhuma fala encontrada neste trecho.'))); return; }
+  const max = Math.max(1, ...lista.map((s) => s.palavras));
+  const rows = lista.map((s) => h('div.sp-row',
+    avatar(s.ficha, 24),
+    h('button.rv-word', { onclick: () => { close(); emit('open-ficha', s.ficha.id); } }, s.ficha.nome),
+    h('div.rv-bar', h('span', { style: { width: (s.palavras / max) * 100 + '%', background: s.ficha.cor || 'var(--accent)' } })),
+    h('span.rv-n', fmtNum(s.palavras)),
+    h('span.rv-n', { title: s.inferidas ? `${s.inferidas} deduzidas pela alternância da conversa` : '' }, `${s.falas}`),
+    h('span.rv-per', `${Math.round((s.palavras / total) * 100)}%`),
+  ));
+  const calados = S.fichas.personagens.filter((p) => !lista.some((s) => s.ficha.id === p.id));
+  container.append(...[
+    h('div.sp-row.head', h('span'), h('span', 'Personagem'), h('span'), h('span', 'Palavras'), h('span', 'Falas'), h('span', 'do diálogo')),
+    h('div.rv-list', rows),
+    sem.falas ? h('p.small.muted', { style: { marginTop: '10px' } }, `Sem identificar: ${sem.falas} ${sem.falas === 1 ? 'fala' : 'falas'} (${fmtNum(sem.palavras)} palavras). Acontece quando a fala não tem nome perto, como “— disse ela”, fora de uma conversa a dois.`) : null,
+    calados.length ? h('p.small.muted', `Não falam neste trecho: ${calados.map((p) => p.nome).join(', ')}.`) : null,
+  ].filter(Boolean));
+}

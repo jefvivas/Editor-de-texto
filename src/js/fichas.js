@@ -7,6 +7,7 @@ export const CATS = {
   personagens: { nome: 'Personagens', um: 'Personagem', icone: 'user' },
   lugares: { nome: 'Lugares', um: 'Lugar', icone: 'pin' },
   objetos: { nome: 'Objetos', um: 'Objeto', icone: 'box' },
+  termos: { nome: 'Glossário', um: 'Termo', icone: 'book' },
 };
 
 const PAPEIS = ['Protagonista', 'Antagonista', 'Coadjuvante', 'Mentor', 'Interesse amoroso', 'Secundário', 'Figurante'];
@@ -46,6 +47,14 @@ const FIELDS = {
     { k: 'descricao', t: 'area', l: 'Descrição', ph: 'Aparência, material, tamanho…' },
     { k: 'importancia', t: 'area', l: 'Por que importa', ph: 'Poderes, valor, o que representa…' },
     { k: 'historia', t: 'area', l: 'História', ph: 'De onde veio, por quais mãos passou…' },
+    { k: 'notas', t: 'area', l: 'Anotações' },
+  ],
+  termos: [
+    { k: 'apelidos', t: 'text', l: 'Outras formas aceitas', ph: 'Plural, variações… separados por vírgula' },
+    { k: 'tipo', t: 'list', l: 'Tipo', opts: ['Termo', 'Magia', 'Tecnologia', 'Criatura', 'Planta', 'Instituição', 'Título ou cargo', 'Idioma', 'Costume', 'Moeda', 'Medida', 'Evento histórico'] },
+    { k: 'definicao', t: 'area', l: 'O que é', ph: 'Definição curta, como num dicionário…' },
+    { k: 'regras', t: 'area', l: 'Regras e limites', ph: 'Como funciona, o que pode e o que não pode…' },
+    { k: 'origem', t: 'area', l: 'Origem', ph: 'De onde vem a palavra ou a coisa…' },
     { k: 'notas', t: 'area', l: 'Anotações' },
   ],
 };
@@ -111,7 +120,7 @@ function renderDetail() {
   if (!box) return;
   const found = selId && findFicha(selId);
   if (!found) {
-    box.replaceChildren(h('div.empty-state', icon(CATS[cat].icone, 32), h('p', `Crie fichas para guardar tudo sobre seus ${CATS[cat].nome.toLowerCase()}.`), h('p.muted.small', 'Os nomes ficam sublinhados no texto. Clique num nome para ver a ficha; Ctrl+clique abre a ficha inteira.')));
+    box.replaceChildren(h('div.empty-state', icon(CATS[cat].icone, 32), h('p', cat === 'termos' ? 'Anote as palavras do seu mundo: magias, criaturas, cargos, lugares inventados… O programa sublinha esses termos no texto e avisa quando um deles aparece escrito diferente.' : `Crie fichas para guardar tudo sobre seus ${CATS[cat].nome.toLowerCase()}.`), h('p.muted.small', 'Os nomes ficam sublinhados no texto. Clique num nome para ver a ficha; Ctrl+clique abre a ficha inteira.')));
     return;
   }
   box.replaceChildren(fichaForm(found.ficha, found.cat));
@@ -285,7 +294,7 @@ export function mentions(f) {
   const out = [];
   for (const { node } of walkGen(S.book.manuscrito)) {
     const n = re ? (htmlToText(getDoc(node.id)).match(re) || []).length : 0;
-    const marcado = (node.presentes || []).includes(f.id) || node.pov === f.id;
+    const marcado = (node.presentes || []).includes(f.id) || node.pov === f.id || node.lugar === f.id;
     if (n || marcado) out.push({ node, n, marcado });
   }
   return out;
@@ -317,6 +326,7 @@ export function fichaCard(id, anchor, cleanup) {
   } else {
     add('Tipo', f.tipo);
     add('Com', f.dono && findFicha(f.dono)?.ficha.nome);
+    add('O que é', f.definicao);
     add('Descrição', f.descricao);
   }
   const posses = (f.posses || []).filter((p) => p.item);

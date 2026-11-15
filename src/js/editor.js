@@ -4,6 +4,7 @@ import { typoFor, readingInfo } from './analise.js';
 import { analyzePara, bookStyle } from './dialogos.js';
 import { tramaChips, tramaPicker } from './tramas.js';
 import { presentChip } from './presentes.js';
+import { lugarChip, momentoChip, checkChip } from './cenainfo.js';
 import {
   S, on, emit, getDoc, setDoc, findNode, nodePath, markBook, docWords, nodeWords, STATUS, allFichas, fichaNames, isManuscript, saveVersion,
 } from './store.js';
@@ -191,7 +192,7 @@ export class Editor {
         onclick: () => { this.showSynopsis = !this.showSynopsis; this.renderHead(); },
       }, 'Resumo');
       const tramaBtn = h('button.chip', { title: 'Subtramas desta cena', onclick: (e) => tramaPicker(e.currentTarget, n) }, icon('tag', 12), (n.tramas || []).length ? '' : 'Subtrama');
-      meta.append(status, pov, presentChip(n), metaChip, sinBtn, ...tramaChips(n, { onclick: (e) => tramaPicker(e.currentTarget, n) }), tramaBtn);
+      meta.append(...[status, pov, presentChip(n), lugarChip(n), momentoChip(n), metaChip, sinBtn, ...tramaChips(n, { onclick: (e) => tramaPicker(e.currentTarget, n) }), tramaBtn, checkChip(n.id)].filter(Boolean));
     } else {
       this.wordChip = h('span.chip.plain', `${fmtNum(docWords(n.id))} palavras`);
       meta.append(h('span.chip.plain', 'Nota'), this.wordChip);
