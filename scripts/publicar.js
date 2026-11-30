@@ -17,7 +17,22 @@ const cred = execSync('git credential fill', { input: 'protocol=https\nhost=gith
 const token = (cred.match(/^password=(.*)$/m) || [])[1];
 if (!token) { console.error('Não encontrei o acesso ao GitHub salvo no Git.'); process.exit(1); }
 
+// Cria a release antes do envio: se o electron-builder criar sozinho, os dois envios
+// em paralelo (instalador e blockmap) podem criar duas releases com a mesma tag.
+(async () => {
+  const api = 'https://api.github.com/repos/jefvivas/Editor-de-texto/releases';
+  const headers = { Authorization: `token ${token}`, 'User-Agent': 'escrivaninha-publicar', Accept: 'application/vnd.github+json' };
+  const existe = await fetch(`${api}/tags/${tag}`, { headers });
+  if (existe.status === 404) {
+    const r = await fetch(api, { method: 'POST', headers, body: JSON.stringify({ tag_name: tag, name: version, draft: false, prerelease: false }) });
+    console.log(r.ok ? `release ${tag} criada` : `não consegui criar a release (${r.status})`);
+  } else console.log(`release ${tag} já existe`);
+  publicar();
+})();
+
+function publicar() {
 const env = { ...process.env, GH_TOKEN: token };
 delete env.ELECTRON_RUN_AS_NODE;
 const r = spawnSync('npx', ['electron-builder', '--win', 'nsis', '--publish', 'always'], { env, stdio: 'inherit', shell: true });
 process.exit(r.status ?? 1);
+}
