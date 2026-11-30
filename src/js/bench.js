@@ -1,4 +1,4 @@
-// Teste de desempenho com um livro real (ESCRIVANINHA_BENCH=<arquivo.docx>, ESCRIVANINHA_SMOKE=<pasta>).
+// Teste de desempenho com um arquivo .docx grande (ESCRIVANINHA_BENCH=<arquivo.docx>, ESCRIVANINHA_SMOKE=<pasta>).
 // Importa o arquivo num livro de teste e mede o tempo das partes pesadas.
 import { S, createProject, openProject, flush, bookWords, walkGen, getDoc, nodeWords } from './store.js';
 import { revisao } from './editor.js';

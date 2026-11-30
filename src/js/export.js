@@ -281,7 +281,7 @@ function htmlBlocks(html) {
 }
 
 /**
- * A linha de dia e hora logo abaixo do título do capítulo ("Terça-feira, 6h02").
+ * A linha de dia e hora logo abaixo do título do capítulo ("Sexta-feira, 9h15").
  * Na macro ela fica centralizada, em itálico, com espaço antes do texto.
  */
 function ehLinhaData(el) {

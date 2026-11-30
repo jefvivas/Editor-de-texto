@@ -8,9 +8,9 @@ const RE_PARTE = /^\s*parte\s+([0-9]+|[ivxlcdm]+|[a-zà-úç-]+)\b.{0,60}$/i;
 const RE_NUMERO = /^\s*([0-9]{1,3}|[IVXLC]{1,7})\s*\.?\s*$/;
 // Linhas que separam cenas ou capítulos: "* * *", "#", "———————", "~~~"…
 const RE_QUEBRA = /^\s*((\*\s*){1,5}|#|(~\s*){3,}|([—–_=-]\s*){3,}|(•\s*){3}|◆|❧|§)\s*$/;
-// "Capítulo 3 - Julie": o nome no título costuma ser o ponto de vista
+// "Capítulo 3 - Marina": o nome no título costuma ser o ponto de vista
 const RE_TITULO_NOME = /^\s*(?:[Cc]ap[íi]tulo|CAP[ÍI]TULO|[Cc]ap\.|CAP\.)\s+\S+\s*[-–—:]\s*(\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+){0,2})\s*$/u;
-// "Terça-feira, 6h02", "12 de março", "Dia 3": linha de data/hora logo depois do título
+// "Sexta-feira, 9h15", "12 de março", "Dia 3": linha de data/hora logo depois do título
 export const RE_DATA = /^(?=.{3,45}$)(?:.*\b(?:segunda|terça|quarta|quinta|sexta|sábado|domingo)(?:-feira)?(?![\p{L}]).*|.*\b\d{1,2}h\d{0,2}\b.*|.*\b\d{1,2}:\d{2}\b.*|.*\b\d{1,2}º?\s+de\s+\p{L}+.*|\s*(?:dia|ano)\s+\d+.*)$/iu;
 
 /**
@@ -143,7 +143,7 @@ function cenasDe(blocos, separarCenas) {
 
 const palavras = (blocos) => blocos.reduce((a, b) => a + (b.el && !ehQuebra(b) ? countWords(b.texto) : 0), 0);
 
-/** Nome de ponto de vista no título ("Capítulo 3 - Julie") e data/hora na linha seguinte. */
+/** Nome de ponto de vista no título ("Capítulo 3 - Marina") e data/hora na linha seguinte. */
 export function extrasDe(capitulos) {
   const povs = capitulos.map((c) => (c.titulo || '').match(RE_TITULO_NOME)?.[1] || null);
   const datas = capitulos.map((c) => {

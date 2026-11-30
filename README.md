@@ -83,7 +83,7 @@ O botão **Revisão** (na barra acima do texto) mostra as palavras e as express�
 
 ## Formatação de livro (igual à macro FormatarLivroYA)
 
-O **Livro (Word)**, o **PDF** e o **Ver como impresso** usam a mesma formatação da macro do Word: página 14,8 × 21 cm com margens espelhadas (2,2 cm na lombada, 1,8 cm fora, 2 cm em cima e embaixo), Garamond 12, entrelinha 1,2, justificado com hifenização, recuo de 0,6 cm e número de página centralizado no rodapé. Cada capítulo abre página nova com a linha "———" em cinza, o título em negrito 20 e, se houver, a linha de dia e hora ("Terça-feira, 6h02") centralizada em itálico; o primeiro parágrafo fica sem recuo. A linha acima do capítulo pode ser trocada ou apagada na janela Exportar. Os valores ficam em `ESTILO_LIVRO` (`src/js/export.js`).
+O **Livro (Word)**, o **PDF** e o **Ver como impresso** usam a mesma formatação da macro do Word: página 14,8 × 21 cm com margens espelhadas (2,2 cm na lombada, 1,8 cm fora, 2 cm em cima e embaixo), Garamond 12, entrelinha 1,2, justificado com hifenização, recuo de 0,6 cm e número de página centralizado no rodapé. Cada capítulo abre página nova com a linha "———" em cinza, o título em negrito 20 e, se houver, a linha de dia e hora ("Sexta-feira, 9h15") centralizada em itálico; o primeiro parágrafo fica sem recuo. A linha acima do capítulo pode ser trocada ou apagada na janela Exportar. Os valores ficam em `ESTILO_LIVRO` (`src/js/export.js`).
 
 ## Voz natural (offline)
 
@@ -100,5 +100,5 @@ No tocador do **Ouvir**, escolha *Baixar voz natural…* (ou o botão ✨ Voz na
 O programa procura uma versão nova no GitHub Releases ao abrir e a cada 4 horas, baixa em segundo plano e mostra "Versão X pronta — reiniciar" na barra de baixo. Se você não reiniciar, ela é instalada quando o programa for fechado. O livro é salvo antes. Em Configurações → Programa aparecem a versão e o botão *Procurar atualizações*.
 
 - Enquanto o repositório do GitHub for **privado**, a procura falha sem atrapalhar nada. Quando ele ficar público, passa a funcionar sozinha, sem reinstalar.
-- A versão 1.0.0 não tem atualização automática: instale a 1.1.0 (`dist/Escrivaninha-Setup-1.1.0.exe`) uma vez; depois disso as próximas chegam sozinhas.
+- A versão 1.0.0 não tem atualização automática: instale a versão mais nova (`dist/Escrivaninha-Setup-<versão>.exe`) uma vez; depois disso as próximas chegam sozinhas.
 - Para publicar uma versão nova: aumente `version` no `package.json`, faça o commit e rode `npm run publicar`.

@@ -159,7 +159,7 @@ export function typoFor(word) {
       if (d < bestD) { bestD = d; res = t.tok; }
     }
     if (res && maiuscula && bestD >= 1 && isCommonWord(lw)) res = null;
-    // Nome curto (Luke/Lake, Anna/Anne): se a outra forma aparece várias vezes, é outro nome de propósito, não erro.
+    // Nome curto (Rui/Rio, Ana/Ane): se a outra forma aparece várias vezes, é outro nome de propósito, não erro.
     if (res && maiuscula && bestD >= 1 && plain(lower(res)).length <= 5 && lowerCount(word) > 2) res = null;
     // em minúscula, uma palavra que aparece muitas vezes é palavra da língua, não erro de digitação
     if (res && !maiuscula && lowerCount(lw) >= 3) res = null;

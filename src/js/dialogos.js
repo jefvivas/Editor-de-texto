@@ -77,7 +77,7 @@ export function analyzePara(text, style = bookStyle()) {
         const before = text.slice(segStart, m.index).trimEnd();
         const last = before.at(-1);
         const after = text.slice(m.index + m[0].length);
-        // reticências ("Seu Daniel... — disse ela") estão certas; só o ponto simples e a vírgula são erro
+        // reticências ("Espere... — disse ela") estão certas; só o ponto simples e a vírgula são erro
         if ((last === ',' || (last === '.' && !before.endsWith('..'))) && /^\p{Ll}/u.test(after)) {
           const p = segStart + before.length - 1;
           prob.push({

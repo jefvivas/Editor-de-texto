@@ -297,7 +297,7 @@ export async function runSmoke(app) {
     console.log(`leitura avançou até a frase ${lt.estadoLeitura().idx + 1}`);
     lt.fecharLeitura();
     check('leitura: fechar tira o destaque', !CSS.highlights.has('leitura'));
-    check('leitura: horas viram palavras', lt.falado('Terça-feira, 6h02') === 'Terça-feira, 6 e 2' && lt.falado('às 7h') === 'às 7 horas', lt.falado('Terça-feira, 6h02'));
+    check('leitura: horas viram palavras', lt.falado('Sexta-feira, 9h15') === 'Sexta-feira, 9 e 15' && lt.falado('às 7h') === 'às 7 horas', lt.falado('Sexta-feira, 9h15'));
 
     // voz natural (Piper), se o teste trouxe uma voz instalada
     const vs = await api.voz.status();
@@ -520,7 +520,7 @@ export async function runSmoke(app) {
     app.openSettings();
     await wait(200);
     const progTxt = document.getElementById('sec-programa')?.textContent || '';
-    check('configurações: versão e procurar atualizações', progTxt.includes('versão 1.1.0') && progTxt.includes('Procurar atualizações'), progTxt.slice(0, 80));
+    check('configurações: versão e procurar atualizações', progTxt.includes('versão ' + await api.versao()) && progTxt.includes('Procurar atualizações'), progTxt.slice(0, 80));
     await api.smoke.shot('10-configuracoes');
     document.querySelector('.modal-head .icon-btn').click();
 

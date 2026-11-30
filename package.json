@@ -1,7 +1,7 @@
 {
   "name": "escrivaninha",
   "productName": "Escrivaninha",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Programa para escrever e organizar livros",
   "main": "main.js",
   "author": "Escrivaninha",
