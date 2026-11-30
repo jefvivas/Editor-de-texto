@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis --publish never",
-    "publicar": "electron-builder --win nsis --publish always"
+    "publicar": "node scripts/publicar.js"
   },
   "build": {
     "appId": "app.escrivaninha.desktop",

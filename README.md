@@ -94,3 +94,11 @@ No tocador do **Ouvir**, escolha *Baixar voz natural…* (ou o botão ✨ Voz na
 - **Foco** (barra acima do texto, ou Ctrl+Shift+F): tela cheia cobrindo tudo, até a barra do Windows; só o texto sobre um fundo. Leve o mouse até a **borda de cima** para ver Sair do foco, Fundo, Ouvir, o relógio, minimizar e fechar; até a **borda de baixo** para ver a meta do dia e as palavras. O cursor do mouse some enquanto você digita. Esc sai.
 - **Fundo**: 12 fotos (Wikimedia Commons, créditos dentro do programa) ou uma imagem sua, com ajuste da transparência do papel, do desfoque e de quanto escurecer o fundo. A tela cheia pode ser desligada ali.
 - **Exportar → O que exportar → Escolher capítulos**: marque só os capítulos que quer. O capítulo aberto já vem marcado e o nome do arquivo indica o que foi exportado.
+
+## Atualização automática
+
+O programa procura uma versão nova no GitHub Releases ao abrir e a cada 4 horas, baixa em segundo plano e mostra "Versão X pronta — reiniciar" na barra de baixo. Se você não reiniciar, ela é instalada quando o programa for fechado. O livro é salvo antes. Em Configurações → Programa aparecem a versão e o botão *Procurar atualizações*.
+
+- Enquanto o repositório do GitHub for **privado**, a procura falha sem atrapalhar nada. Quando ele ficar público, passa a funcionar sozinha, sem reinstalar.
+- A versão 1.0.0 não tem atualização automática: instale a 1.1.0 (`dist/Escrivaninha-Setup-1.1.0.exe`) uma vez; depois disso as próximas chegam sozinhas.
+- Para publicar uma versão nova: aumente `version` no `package.json`, faça o commit e rode `npm run publicar`.
