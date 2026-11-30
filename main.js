@@ -159,6 +159,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
   createWindow();
   if (SMOKE) runSmoke();
+  initAtualizacao();
 });
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => voz.encerrar());
@@ -471,7 +472,64 @@ function runSmoke() {
   });
   ipcMain.handle('smoke:done', () => { quitting = true; setTimeout(() => app.quit(), 200); });
   win.webContents.once('did-finish-load', () => {
-    win.webContents.executeJavaScript(`window.__SMOKE__ = ${JSON.stringify(out)}; window.__BENCH__ = ${JSON.stringify(process.env.ESCRIVANINHA_BENCH || '')}; window.dispatchEvent(new Event('smoke'))`);
+    win.webContents.executeJavaScript(`window.__SMOKE__ = ${JSON.stringify(out)}; window.__BENCH__ = ${JSON.stringify(process.env.ESCRIVANINHA_BENCH || '')}; window.__ATU__ = ${process.env.ESCRIVANINHA_UPDATE_URL ? 'true' : 'false'}; window.dispatchEvent(new Event('smoke'))`);
   });
   setTimeout(() => { console.log('SMOKE TIMEOUT'); quitting = true; app.quit(); }, 90000);
 }
+
+// ---------- atualização automática (GitHub Releases) ----------
+// Procura uma versão nova ao abrir e a cada 4 horas, baixa em segundo plano
+// e instala quando a pessoa escolher "Reiniciar e atualizar" (ou ao fechar o programa).
+let atualizacao = { estado: 'parado' };
+function avisarAtualizacao(dados) {
+  atualizacao = { ...atualizacao, ...dados };
+  if (win && !win.isDestroyed()) win.webContents.send('atualizacao', atualizacao);
+}
+
+function initAtualizacao() {
+  const urlTeste = process.env.ESCRIVANINHA_UPDATE_URL; // só para testes: servidor local no lugar do GitHub
+  if (!app.isPackaged && !urlTeste) return;
+  if (SMOKE && !urlTeste) return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = false; // o download é pedido abaixo, para tratar os erros
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.logger = null;
+  if (urlTeste) { autoUpdater.forceDevUpdateConfig = true; autoUpdater.setFeedURL({ provider: 'generic', url: urlTeste }); }
+
+  autoUpdater.on('checking-for-update', () => avisarAtualizacao({ estado: 'procurando' }));
+  autoUpdater.on('update-not-available', () => avisarAtualizacao({ estado: 'em-dia', verificado: Date.now() }));
+  autoUpdater.on('update-available', (info) => {
+    avisarAtualizacao({ estado: 'baixando', versao: info.version, pct: 0 });
+    autoUpdater.downloadUpdate().catch(() => {}); // o erro chega pelo evento 'error'
+  });
+  autoUpdater.on('download-progress', (p) => avisarAtualizacao({ estado: 'baixando', pct: Math.round(p.percent) }));
+  autoUpdater.on('update-downloaded', (info) => avisarAtualizacao({ estado: 'pronta', versao: info.version }));
+  autoUpdater.on('error', (err) => {
+    // repositório privado, sem internet etc.: não atrapalha o uso do programa
+    const msg = String(err?.message || err);
+    const motivo = atualizacao.estado === 'procurando' && /404|not found|private|authentication|401|403/i.test(msg) ? 'privado'
+      : /ENOTFOUND|ECONN|ETIMEDOUT|network|internet|EAI_AGAIN/i.test(msg) ? 'sem-internet' : 'erro';
+    avisarAtualizacao({ estado: 'erro', motivo, detalhe: msg.slice(0, 300) });
+  });
+
+  const verificar = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(verificar, 10000);
+  setInterval(verificar, 4 * 60 * 60 * 1000);
+
+  acoesAtualizacao.verificar = verificar;
+  // instala em silêncio e abre o programa de novo (o livro já foi salvo pela interface)
+  acoesAtualizacao.instalar = () => setImmediate(() => autoUpdater.quitAndInstall(true, true));
+}
+const acoesAtualizacao = { verificar: null, instalar: null };
+ipcMain.handle('atualizacao:verificar', () => {
+  if (!acoesAtualizacao.verificar) return { estado: 'desativado' };
+  acoesAtualizacao.verificar();
+  return atualizacao;
+});
+ipcMain.handle('atualizacao:instalar', () => {
+  if (atualizacao.estado !== 'pronta' || !acoesAtualizacao.instalar) return false;
+  acoesAtualizacao.instalar();
+  return true;
+});
+ipcMain.handle('app:versao', () => app.getVersion());
+ipcMain.handle('atualizacao:estado', () => atualizacao);

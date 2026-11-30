@@ -1,14 +1,15 @@
 {
   "name": "escrivaninha",
   "productName": "Escrivaninha",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Programa para escrever e organizar livros",
   "main": "main.js",
   "author": "Escrivaninha",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis --publish never",
+    "publicar": "electron-builder --win nsis --publish always"
   },
   "build": {
     "appId": "app.escrivaninha.desktop",
@@ -28,19 +29,33 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Escrivaninha"
+      "shortcutName": "Escrivaninha",
+      "artifactName": "Escrivaninha-Setup-${version}.${ext}"
     },
     "directories": {
       "output": "dist"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jefvivas",
+        "repo": "Editor-de-texto",
+        "releaseType": "release"
+      }
+    ]
   },
   "dependencies": {
     "docx": "^9.15.4",
+    "electron-updater": "^6.8.11",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.0"
   },
   "devDependencies": {
     "electron": "^45.3.2",
     "electron-builder": "^26.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jefvivas/Editor-de-texto.git"
   }
 }

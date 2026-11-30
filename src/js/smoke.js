@@ -519,6 +519,8 @@ export async function runSmoke(app) {
     // configurações e temas
     app.openSettings();
     await wait(200);
+    const progTxt = document.getElementById('sec-programa')?.textContent || '';
+    check('configurações: versão e procurar atualizações', progTxt.includes('versão 1.1.0') && progTxt.includes('Procurar atualizações'), progTxt.slice(0, 80));
     await api.smoke.shot('10-configuracoes');
     document.querySelector('.modal-head .icon-btn').click();
 
@@ -588,5 +590,24 @@ export async function runSmoke(app) {
     check('sem exceções', false, e.stack);
   }
   console.log('RESULTADO\n' + results.join('\n'));
+  await api.smoke.done();
+}
+
+/** Teste só da atualização (ESCRIVANINHA_UPDATE_URL aponta para um servidor local com uma versão nova). */
+export async function testeAtualizacao() {
+  const versao = await api.versao();
+  console.log(`ATU versão instalada: ${versao}`);
+  const fim = Date.now() + 120000;
+  let ultimo = '';
+  for (;;) {
+    const a = await api.atualizacao.estado();
+    const txt = JSON.stringify(a);
+    if (txt !== ultimo) { console.log('ATU', txt); ultimo = txt; }
+    if (a.estado === 'pronta' || a.estado === 'erro' || a.estado === 'em-dia' || Date.now() > fim) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const btn = document.getElementById('st-atualizacao');
+  console.log(`ATU botão na barra: ${btn && !btn.hidden ? btn.textContent : '(escondido)'}`);
+  await api.smoke.shot('atualizacao-pronta');
   await api.smoke.done();
 }

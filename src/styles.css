@@ -829,3 +829,9 @@ body.focus .leitura-bar { z-index: 46; }
 .exp-cap-grupo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 8px 6px 2px; }
 .popover:has(> .fundo-pick) { max-width: 480px; }
 .fundo-grid { max-height: none; }
+
+/* atualização */
+.st-atualizacao { color: var(--muted); font-size: 12px; }
+.st-atualizacao.pronta { color: var(--accent-ink); background: var(--accent); border-radius: 10px; padding: 1px 10px; font-weight: 600; }
+.st-atualizacao.pronta:hover { text-decoration: none; filter: brightness(1.08); }
+.atu-linha { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }

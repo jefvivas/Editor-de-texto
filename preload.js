@@ -27,6 +27,13 @@ contextBridge.exposeInMainWorld('api', {
     fechar: inv('win:fechar'),
   },
   fundo: { escolher: inv('fundo:escolher'), ler: inv('fundo:ler') },
+  versao: inv('app:versao'),
+  atualizacao: {
+    estado: inv('atualizacao:estado'),
+    verificar: inv('atualizacao:verificar'),
+    instalar: inv('atualizacao:instalar'),
+    onMudou: (cb) => ipcRenderer.on('atualizacao', (_e, a) => cb(a)),
+  },
   backup: { run: inv('backup:run') },
   exportar: inv('export:save'),
   importar: inv('import:pick'),

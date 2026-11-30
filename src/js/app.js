@@ -18,6 +18,7 @@ import { filterTrama } from './board.js';
 import { initLeitura, alternar as alternarLeitura, fecharLeitura, estadoLeitura } from './leitura.js';
 import { importarArquivo } from './importar.js';
 import { initFoco, entrar as entrarFoco, sair as sairFoco } from './foco.js';
+import { initAtualizacao, secaoPrograma } from './atualizacao.js';
 import { openHistory } from './history.js';
 import { openExport, previewPrint } from './export.js';
 
@@ -155,6 +156,7 @@ function wireOnce() {
   $('#btn-split').addEventListener('click', () => toggleSide());
   $('#btn-focus').addEventListener('click', () => toggleFocus());
   initFoco({ sair: () => toggleFocus(false), ouvir: () => alternarLeitura() });
+  initAtualizacao({ salvar: () => saveAll() });
   $('#btn-sidebar').addEventListener('click', () => document.body.classList.toggle('no-sidebar'));
   $('#btn-find').addEventListener('click', () => { setView('escrever'); openFind(); });
   $('#btn-macros').addEventListener('click', (e) => macroMenu(e.currentTarget));
@@ -476,6 +478,7 @@ function openSettings(secao) {
               }, icon('save', 14), 'Fazer backup agora'),
             ),
           ),
+          secaoPrograma(),
           h('section',
             h('h3', 'Atalhos'),
             h('div.shortcuts', [
@@ -570,6 +573,7 @@ function onKey(e) {
 // ---------- teste automático ----------
 window.addEventListener('smoke', async () => {
   if (window.__BENCH__) { const { runBench } = await import('./bench.js'); runBench({ startApp, mainEd: () => mainEd, setView }); return; }
+  if (window.__ATU__) { const { testeAtualizacao } = await import('./smoke.js'); testeAtualizacao(); return; }
   const { runSmoke } = await import('./smoke.js');
   runSmoke({ startApp, mainEd: () => mainEd, sideEd: () => sideEd, setView, openSide, toggleFocus, openSettings, quickOpen });
 });
