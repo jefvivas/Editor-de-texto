@@ -17,6 +17,7 @@ import { initMapa, render as renderMapa } from './mapa.js';
 import { filterTrama } from './board.js';
 import { initLeitura, alternar as alternarLeitura, fecharLeitura, estadoLeitura } from './leitura.js';
 import { importarArquivo } from './importar.js';
+import { initFoco, entrar as entrarFoco, sair as sairFoco } from './foco.js';
 import { openHistory } from './history.js';
 import { openExport, previewPrint } from './export.js';
 
@@ -153,7 +154,7 @@ function wireOnce() {
   }
   $('#btn-split').addEventListener('click', () => toggleSide());
   $('#btn-focus').addEventListener('click', () => toggleFocus());
-  $('#btn-focus-exit').addEventListener('click', () => toggleFocus(false));
+  initFoco({ sair: () => toggleFocus(false), ouvir: () => alternarLeitura() });
   $('#btn-sidebar').addEventListener('click', () => document.body.classList.toggle('no-sidebar'));
   $('#btn-find').addEventListener('click', () => { setView('escrever'); openFind(); });
   $('#btn-macros').addEventListener('click', (e) => macroMenu(e.currentTarget));
@@ -325,7 +326,7 @@ function updateSidePicker() {
 function toggleFocus(force) {
   const on_ = force ?? !document.body.classList.contains('focus');
   document.body.classList.toggle('focus', on_);
-  $('#focus-exit').hidden = !on_;
+  if (on_) entrarFoco(); else sairFoco();
   revisao.foco = on_;
   if (on_) { setView('escrever'); mainEd.page.focus(); }
   for (const ed of editors) ed.updateFocusDim();
@@ -349,6 +350,8 @@ function updateStatus() {
   const sel = ed?.selectionWords?.() || 0;
   if (sel) parts.push(`Seleção: ${fmtNum(sel)}`);
   $('#st-words').textContent = parts.join('  ·  ');
+  const ft = $('#foco-texto');
+  if (ft) ft.textContent = f ? `${f.node.titulo}: ${fmtNum(docWords(f.node.id))} palavras  ·  Livro: ${fmtNum(total)}` : '';
   const hoje = todayWords();
   const meta = Number(S.book.metas.diaria) || 0;
   $('#st-today').textContent = meta ? `Hoje: ${fmtNum(hoje)} / ${fmtNum(meta)}` : `Hoje: ${fmtNum(hoje)}`;

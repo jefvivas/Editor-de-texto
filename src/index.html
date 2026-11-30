@@ -38,6 +38,7 @@
   </div>
 
   <!-- Programa -->
+  <div id="foco-bg" class="foco-bg"></div>
   <div id="app" class="app" hidden>
     <header class="topbar">
       <button class="icon-btn" id="btn-sidebar" title="Mostrar/ocultar barra lateral (Ctrl+\)"><i data-icon="menu"></i></button>
@@ -138,7 +139,21 @@
     </footer>
   </div>
 
-  <div id="focus-exit" class="focus-exit" hidden><button class="btn small" id="btn-focus-exit">Sair do foco (Esc)</button><span id="focus-words" class="muted small"></span></div>
+  <!-- Modo foco: barras que aparecem quando o mouse chega na borda -->
+  <div id="foco-topo" class="foco-borda foco-topo" hidden>
+    <div class="foco-barra">
+      <button class="btn small" id="foco-sair" title="Sair do modo foco (Esc)">Sair do foco</button>
+      <button class="btn small" id="foco-fundo" title="Trocar o fundo"><i data-icon="image" data-size="14"></i>Fundo</button>
+      <button class="btn small" id="foco-ouvir" title="Ouvir (Ctrl+Shift+L)"><i data-icon="speaker" data-size="14"></i>Ouvir</button>
+      <span class="grow"></span>
+      <span id="foco-relogio" class="foco-relogio"></span>
+      <button class="icon-btn" id="foco-min" title="Minimizar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
+      <button class="icon-btn foco-x" id="foco-fechar" title="Fechar o programa"><i data-icon="x"></i></button>
+    </div>
+  </div>
+  <div id="foco-base" class="foco-borda foco-base" hidden>
+    <div class="foco-barra"><span id="focus-words"></span><span class="grow"></span><span id="foco-texto" class="muted"></span></div>
+  </div>
   <div id="modal-root"></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <script type="module" src="js/app.js"></script>

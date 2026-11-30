@@ -1,0 +1,110 @@
+[
+ {
+  "id": "floresta-nevoa",
+  "nome": "Floresta na névoa",
+  "arquivo": "floresta-nevoa.jpg",
+  "titulo": "Seal ämblikud magavad.jpg",
+  "autor": "Aiver Oja",
+  "licenca": "CC BY-SA 3.0 ee",
+  "fonte": "https://commons.wikimedia.org/wiki/File:Seal_%C3%A4mblikud_magavad.jpg"
+ },
+ {
+  "id": "neblina",
+  "nome": "Neblina",
+  "arquivo": "neblina.jpg",
+  "titulo": "Dülmen, Leuste, Bäume im Nebel -- 2020 -- 5041.jpg",
+  "autor": "Dietmar Rabich",
+  "licenca": "CC BY-SA 4.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Leuste,_B%C3%A4ume_im_Nebel_--_2020_--_5041.jpg"
+ },
+ {
+  "id": "luz-floresta",
+  "nome": "Luz na floresta",
+  "arquivo": "luz-floresta.jpg",
+  "titulo": "Dülmen, Rorup, NSG Roruper Holz -- 2021 -- 8187-91.jpg",
+  "autor": "Dietmar Rabich",
+  "licenca": "CC BY-SA 4.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Rorup,_NSG_Roruper_Holz_--_2021_--_8187-91.jpg"
+ },
+ {
+  "id": "lago-azul",
+  "nome": "Lago azul",
+  "arquivo": "lago-azul.jpg",
+  "titulo": "Lake Seliger. Ostashkov. View of Voroniy Island.jpg",
+  "autor": "Александр Байдуков",
+  "licenca": "CC BY-SA 4.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:Lake_Seliger._Ostashkov._View_of_Voroniy_Island.jpg"
+ },
+ {
+  "id": "lago-entardecer",
+  "nome": "Lago ao entardecer",
+  "arquivo": "lago-entardecer.jpg",
+  "titulo": "Jokulsarlon lake, Iceland.jpg",
+  "autor": "Kenny Muir",
+  "licenca": "CC BY 2.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:Jokulsarlon_lake,_Iceland.jpg"
+ },
+ {
+  "id": "mar-calmo",
+  "nome": "Mar calmo",
+  "arquivo": "mar-calmo.jpg",
+  "titulo": "Driftwood on the beach north of Kaikoura, Canterbury, New Zealand 02.jpg",
+  "autor": "Michal Klajban",
+  "licenca": "CC BY-SA 4.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:Driftwood_on_the_beach_north_of_Kaikoura,_Canterbury,_New_Zealand_02.jpg"
+ },
+ {
+  "id": "noite-estrelada",
+  "nome": "Noite estrelada",
+  "arquivo": "noite-estrelada.jpg",
+  "titulo": "In the photo there is one Perseid, Milky Way and Andromega galaxy and light pollution on the horizon - Luhasoo bog in Estonia.jpg",
+  "autor": "Martin Mark",
+  "licenca": "CC BY-SA 4.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:In_the_photo_there_is_one_Perseid,_Milky_Way_and_Andromega_galaxy_and_light_pollution_on_the_horizon_-_Luhasoo_bog_in_Estonia.jpg"
+ },
+ {
+  "id": "manha-dourada",
+  "nome": "Manhã dourada",
+  "arquivo": "manha-dourada.jpg",
+  "titulo": "Hommikune udu Kakerdaja rabas.jpg",
+  "autor": "Abrget47j",
+  "licenca": "CC BY-SA 3.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:Hommikune_udu_Kakerdaja_rabas.jpg"
+ },
+ {
+  "id": "outono",
+  "nome": "Outono",
+  "arquivo": "outono.jpg",
+  "titulo": "Танцюючі тополі.jpg",
+  "autor": "Vitalii Bashkatov",
+  "licenca": "CC BY-SA 4.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:%D0%A2%D0%B0%D0%BD%D1%86%D1%8E%D1%8E%D1%87%D1%96_%D1%82%D0%BE%D0%BF%D0%BE%D0%BB%D1%96.jpg"
+ },
+ {
+  "id": "inverno",
+  "nome": "Inverno",
+  "arquivo": "inverno.jpg",
+  "titulo": "Liebenfels Zojach Winterlandschaft 12012016 0020.jpg",
+  "autor": "Johann Jaritz",
+  "licenca": "CC BY-SA 4.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:Liebenfels_Zojach_Winterlandschaft_12012016_0020.jpg"
+ },
+ {
+  "id": "biblioteca",
+  "nome": "Biblioteca",
+  "arquivo": "biblioteca.jpg",
+  "titulo": "Abbotsford House Study Room.jpg",
+  "autor": "Michael D Beckwith",
+  "licenca": "CC0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:Abbotsford_House_Study_Room.jpg"
+ },
+ {
+  "id": "dunas",
+  "nome": "Dunas",
+  "arquivo": "dunas.jpg",
+  "titulo": "Dunes, Désert du Thar.jpg",
+  "autor": "Clément Bardot",
+  "licenca": "CC BY-SA 4.0",
+  "fonte": "https://commons.wikimedia.org/wiki/File:Dunes,_D%C3%A9sert_du_Thar.jpg"
+ }
+]

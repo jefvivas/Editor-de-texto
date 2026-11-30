@@ -336,7 +336,32 @@ ipcMain.handle('import:pick', async (_e, file) => {
 
 ipcMain.handle('shell:showFolder', (_e, p) => { shell.showItemInFolder(p || projectRoot); });
 ipcMain.handle('shell:openFolder', (_e, p) => shell.openPath(p || projectRoot));
-ipcMain.handle('win:fullscreen', () => { win.setFullScreen(!win.isFullScreen()); return win.isFullScreen(); });
+ipcMain.handle('win:fullscreen', (_e, v) => { win.setFullScreen(typeof v === 'boolean' ? v : !win.isFullScreen()); return win.isFullScreen(); });
+ipcMain.handle('win:estado', () => ({ telaCheia: win.isFullScreen() }));
+ipcMain.handle('win:minimizar', () => { win.minimize(); });
+ipcMain.handle('win:fechar', () => { win.close(); });
+
+// ---------- fundo do modo foco (imagem do próprio usuário) ----------
+ipcMain.handle('fundo:escolher', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Escolher imagem de fundo', properties: ['openFile'], filters: [{ name: 'Imagens', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+  if (r.canceled) return null;
+  const src = r.filePaths[0];
+  const dir = path.join(app.getPath('userData'), 'fundos');
+  await fsp.mkdir(dir, { recursive: true });
+  const dest = path.join(dir, 'meu-fundo' + path.extname(src).toLowerCase());
+  for (const f of await fsp.readdir(dir)) if (f.startsWith('meu-fundo')) await fsp.rm(path.join(dir, f), { force: true });
+  await fsp.copyFile(src, dest);
+  return dest;
+});
+ipcMain.handle('fundo:ler', async (_e, arquivo) => {
+  try {
+    const dir = path.join(app.getPath('userData'), 'fundos');
+    const full = path.resolve(arquivo);
+    if (!full.startsWith(dir)) return null;
+    const ext = path.extname(full).slice(1).replace('jpg', 'jpeg');
+    return `data:image/${ext};base64,${(await fsp.readFile(full)).toString('base64')}`;
+  } catch { return null; }
+});
 ipcMain.handle('win:title', (_e, t) => { win.setTitle(t); });
 
 // ---------- backup automático ----------

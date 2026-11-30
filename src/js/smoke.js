@@ -12,6 +12,10 @@ function check(name, ok, extra = '') { results.push(`${ok ? 'OK  ' : 'FALHOU'} $
 
 export async function runSmoke(app) {
   const out = window.__SMOKE__;
+  // sem animações no teste: as capturas de tela não pegam nada no meio de uma transição
+  const semAnim = document.createElement('style');
+  semAnim.textContent = '*, *::before, *::after { transition: none !important; animation: none !important; }';
+  document.head.append(semAnim);
   try {
     await createProject(out, 'O Farol de Vidro', 'Maria Teste');
     app.startApp();
@@ -457,6 +461,60 @@ export async function runSmoke(app) {
       const file = await doExport(`${out}\\export-${formato}.${ext}`);
       check(`exporta ${formato}`, !!file);
     }
+
+    // ---------- exportar só alguns capítulos ----------
+    setExportOptions({ formato: 'txt', rosto: false, selecao: [cap2.id] });
+    await doExport(`${S.dir}\\so-cap2.txt`);
+    const soCap2 = await api.fs.read('so-cap2.txt') || '';
+    check('exportar capítulos: só o escolhido entra', soCap2.includes('CAPÍTULO 2') && soCap2.includes('tempestade') && !soCap2.includes('Farol esta noite'), soCap2.slice(0, 80));
+    setExportOptions({ selecao: null, rosto: true });
+    const { openExport } = await import('./export.js');
+    openExport(c2.id);
+    await wait(200);
+    [...document.querySelectorAll('.exp-escolha .seg button')].find((b) => b.textContent === 'Escolher capítulos').click();
+    await wait(150);
+    const caixas = [...document.querySelectorAll('.exp-cap input')];
+    check('exportar capítulos: lista com caixas, capítulo aberto já marcado', caixas.length === 2 && caixas[0].checked && !caixas[1].checked, `${caixas.length} caixas`);
+    caixas[1].click();
+    await wait(100);
+    check('exportar capítulos: contador', document.querySelector('.exp-caps-head')?.textContent.includes('2 de 2'));
+    await api.smoke.shot('26-exportar-capitulos');
+    document.querySelector('.modal-head .icon-btn').click();
+    setExportOptions({ selecao: null });
+
+    // ---------- modo foco imersivo ----------
+    app.setView('escrever');
+    ed.open(cap1.filhos[0].id);
+    app.toggleFocus(true);
+    await wait(1200);
+    check('foco: tela cheia', (await api.win.estado()).telaCheia === true);
+    check('foco: fundo com imagem', document.getElementById('foco-bg').style.backgroundImage.includes('fundos/'));
+    document.getElementById('foco-fundo').click();
+    await wait(200);
+    const itBib = [...document.querySelectorAll('.fundo-item')].find((b) => b.title === 'Biblioteca');
+    check('foco: escolha de fundos (12 imagens)', document.querySelectorAll('.fundo-item').length === 14);
+    itBib.click();
+    await wait(300);
+    check('foco: trocar o fundo', document.getElementById('foco-bg').style.backgroundImage.includes('biblioteca'));
+    await api.smoke.shot('27-foco-escolher-fundo');
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await wait(100);
+    const barraTopo = document.querySelector('#foco-topo .foco-barra');
+    check('foco: barras escondidas sem o mouse', getComputedStyle(barraTopo).opacity === '0' && !document.getElementById('foco-topo').hidden);
+    document.getElementById('foco-topo').classList.add('fixa');
+    document.getElementById('foco-base').classList.add('fixa');
+    await wait(300);
+    const rTopo = barraTopo.getBoundingClientRect();
+    const noTopo = document.elementFromPoint(rTopo.right - 20, rTopo.top + rTopo.height / 2);
+    check('foco: barra de cima aparece por cima de tudo, com fechar', getComputedStyle(barraTopo).opacity === '1' && !!noTopo?.closest('#foco-topo'), noTopo?.id || noTopo?.className);
+    await api.smoke.shot('28-foco-barras');
+    document.getElementById('foco-topo').classList.remove('fixa');
+    document.getElementById('foco-base').classList.remove('fixa');
+    await wait(300);
+    await api.smoke.shot('29-foco-limpo');
+    app.toggleFocus(false);
+    await wait(1000);
+    check('foco: sair volta da tela cheia', (await api.win.estado()).telaCheia === false);
 
     // configurações e temas
     app.openSettings();

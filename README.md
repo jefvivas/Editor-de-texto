@@ -88,3 +88,9 @@ O **Livro (Word)**, o **PDF** e o **Ver como impresso** usam a mesma formataçã
 ## Voz natural (offline)
 
 No tocador do **Ouvir**, escolha *Baixar voz natural…* (ou o botão ✨ Voz natural). O programa baixa uma vez o Piper (programa de voz neural de código aberto, 22 MB) e a voz escolhida (63 MB): Faber, Cadu ou Jeff, todas masculinas, em português do Brasil e de domínio público. Depois disso a leitura funciona **sem internet**. Os arquivos ficam em `%APPDATA%\Escrivaninha\voz-natural` e podem ser apagados pela mesma janela. As vozes do Windows continuam disponíveis no mesmo menu.
+
+## Modo foco imersivo e exportar capítulos
+
+- **Foco** (barra acima do texto, ou Ctrl+Shift+F): tela cheia cobrindo tudo, até a barra do Windows; só o texto sobre um fundo. Leve o mouse até a **borda de cima** para ver Sair do foco, Fundo, Ouvir, o relógio, minimizar e fechar; até a **borda de baixo** para ver a meta do dia e as palavras. O cursor do mouse some enquanto você digita. Esc sai.
+- **Fundo**: 12 fotos (Wikimedia Commons, créditos dentro do programa) ou uma imagem sua, com ajuste da transparência do papel, do desfoque e de quanto escurecer o fundo. A tela cheia pode ser desligada ali.
+- **Exportar → O que exportar → Escolher capítulos**: marque só os capítulos que quer. O capítulo aberto já vem marcado e o nome do arquivo indica o que foi exportado.

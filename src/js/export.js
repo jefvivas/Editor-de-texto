@@ -1,9 +1,10 @@
 // Exportação: Word (manuscrito ou livro), PDF, ePub, HTML, texto e Markdown.
 import { h, parseHtml, sanitizeHtml, esc, fmtNum, htmlToText } from './util.js';
-import { S, getDoc, bookWords, findNode, markBook, flush } from './store.js';
+import { S, getDoc, bookWords, findNode, markBook, flush, bookRows, nodeWords, walk } from './store.js';
 import { modal, toast, icon } from './ui.js';
 import { editors } from './editor.js';
 import { RE_DATA } from './importar.js';
+import { capituloDe } from './cenainfo.js';
 
 /**
  * Formatação de livro YA, a mesma da macro FormatarLivroYA do Word.
@@ -28,7 +29,7 @@ const FORMATS = [
   { k: 'json', ext: 'json', nome: 'Backup completo', desc: 'Um único arquivo com tudo: textos, fichas, linha do tempo e configurações.' },
 ];
 
-const opts = { formato: 'docx', rosto: true, titulosCena: false, escopo: '', tamanho: 'livro' };
+const opts = { formato: 'docx', rosto: true, titulosCena: false, escopo: '', tamanho: 'livro', selecao: null }; // selecao: ids dos capítulos escolhidos (null = livro todo)
 
 export function openExport(currentId) {
   modal({
@@ -40,18 +41,48 @@ export function openExport(currentId) {
           class: 'fmt' + (opts.formato === f.k ? ' on' : ''),
           onclick: () => { opts.formato = f.k; draw(); },
         }, h('b', f.nome), h('small', f.desc))));
-        const scopes = [h('option', { value: '' }, 'Livro todo')];
-        const add = (list, d) => { for (const n of list) { if (n.tipo !== 'cena') scopes.push(h('option', { value: n.id, selected: opts.escopo === n.id }, ' '.repeat(d) + n.titulo)); add(n.filhos || [], d + 1); } };
-        add(S.book.manuscrito, 0);
         const isJson = opts.formato === 'json';
+        // escolher capítulos
+        const linhas = bookRows(false);
+        const unidades = linhas.filter((r) => !r.header && r.node.tipo !== 'parte');
+        if (opts.selecao) opts.selecao = opts.selecao.filter((id) => unidades.some((u) => u.node.id === id));
+        const marcados = new Set(opts.selecao || []);
+        const palavrasSel = unidades.filter((u) => marcados.has(u.node.id)).reduce((a, u) => a + nodeWords(u.node), 0);
+        const capAberto = () => { const c = currentId && capituloDe(currentId); return c && unidades.some((u) => u.node.id === c.id) ? c.id : null; };
+        const escolher = h('div.exp-escolha',
+          h('div.seg.small',
+            h('button', { class: !opts.selecao ? 'on' : '', onclick: () => { opts.selecao = null; draw(); } }, 'Livro todo'),
+            h('button', { class: opts.selecao ? 'on' : '', onclick: () => { opts.selecao = opts.selecao || (capAberto() ? [capAberto()] : []); draw(); } }, 'Escolher capítulos')),
+          opts.selecao ? h('div.exp-caps',
+            h('div.exp-caps-head',
+              h('span.small', `${marcados.size} de ${unidades.length} · ${fmtNum(palavrasSel)} palavras`),
+              h('span.grow'),
+              h('button.link.small', { onclick: () => { opts.selecao = unidades.map((u) => u.node.id); draw(); } }, 'Todos'),
+              h('button.link.small', { onclick: () => { opts.selecao = []; draw(); } }, 'Nenhum')),
+            h('div.exp-caps-list', linhas.map((r) => {
+              if (r.header) return h('div.exp-cap-grupo', { style: { paddingLeft: r.depth * 14 + 'px' } }, r.titulo);
+              if (r.node.tipo === 'parte') return null;
+              return h('label.exp-cap', { style: { paddingLeft: 6 + r.depth * 14 + 'px' } },
+                h('input', {
+                  type: 'checkbox', checked: marcados.has(r.node.id),
+                  onchange: (e) => {
+                    const s = new Set(opts.selecao);
+                    if (e.target.checked) s.add(r.node.id); else s.delete(r.node.id);
+                    opts.selecao = unidades.map((u) => u.node.id).filter((id) => s.has(id)); // na ordem do livro
+                    draw();
+                  },
+                }),
+                h('span.grow', r.titulo), h('small.muted', fmtNum(nodeWords(r.node))));
+            }))) : null,
+        );
         body.replaceChildren(
           h('div.exp-meta',
             h('label.field', h('span.lbl', 'Título'), h('input.input', { value: S.book.titulo, oninput: (e) => { S.book.titulo = e.target.value; markBook(); } })),
             h('label.field', h('span.lbl', 'Autor(a)'), h('input.input', { value: S.book.autor || '', placeholder: 'Seu nome', oninput: (e) => { S.book.autor = e.target.value; markBook(); } })),
           ),
           grid,
+          isJson ? null : h('div.field', h('span.lbl', 'O que exportar'), escolher),
           isJson ? null : h('div.exp-opts',
-            h('label.field', h('span.lbl', 'O que exportar'), h('select.input', { onchange: (e) => { opts.escopo = e.target.value; } }, scopes)),
             opts.formato === 'pdf' ? h('label.field', h('span.lbl', 'Tamanho da página'), h('select.input', { onchange: (e) => { opts.tamanho = e.target.value; } },
               [['livro', 'Livro 14,8 × 21 cm (margens espelhadas)'], ['A4', 'A4'], ['Letter', 'Carta']].map(([k, l]) => h('option', { value: k, selected: opts.tamanho === k }, l)))) : null,
             h('label.check', h('input', { type: 'checkbox', checked: opts.rosto, onchange: (e) => { opts.rosto = e.target.checked; } }), 'Folha de rosto'),
@@ -68,7 +99,14 @@ export function openExport(currentId) {
     },
     botoes: [
       { texto: 'Cancelar', valor: null },
-      { texto: 'Exportar', primario: true, onclick: async (close) => { close(); await doExport(); } },
+      {
+        texto: 'Exportar', primario: true,
+        onclick: async (close) => {
+          if (opts.formato !== 'json' && opts.selecao && !opts.selecao.length) { toast('Marque pelo menos um capítulo.'); return; }
+          close();
+          await doExport();
+        },
+      },
     ],
   });
 }
@@ -77,7 +115,12 @@ export async function doExport(destino) {
   for (const e of editors) e.save();
   await flush();
   const f = FORMATS.find((x) => x.k === opts.formato);
-  const nome = (S.book.titulo || 'Livro').replace(/[<>:"/\\|?*]/g, '');
+  let nome = (S.book.titulo || 'Livro').replace(/[<>:"/\\|?*]/g, '');
+  if (opts.selecao && opts.formato !== 'json') {
+    // "Meu livro - Capítulo 3" ou "Meu livro - 4 capítulos"
+    const um = opts.selecao.length === 1 ? findNode(opts.selecao[0])?.node.titulo : null;
+    nome += ' - ' + (um ? um.replace(/[<>:"/\\|?*]/g, '') : `${opts.selecao.length} capítulos`);
+  }
   const secs = compile();
   let payload;
   switch (opts.formato) {
@@ -133,7 +176,7 @@ export async function previewPrint({ fecharEm } = {}) {
   for (const e of editors) e.save();
   await flush();
   const antes = { ...opts };
-  Object.assign(opts, { escopo: '', rosto: true, titulosCena: false });
+  Object.assign(opts, { escopo: '', rosto: true, titulosCena: false, selecao: null });
   try {
     const secs = compile();
     if (!secs.some((s) => s.html)) { toast('O livro ainda não tem texto para mostrar.'); return null; }
@@ -163,14 +206,22 @@ export async function previewPrint({ fecharEm } = {}) {
 function compile() {
   const out = [];
   const root = opts.escopo ? [findNode(opts.escopo)?.node].filter(Boolean) : S.book.manuscrito;
-  const visit = (node) => {
+  const sel = opts.selecao ? new Set(opts.selecao) : null;
+  const unidades = sel ? new Set(bookRows(false).filter((r) => !r.header && r.node.tipo !== 'parte').map((r) => r.node.id)) : null;
+  const visit = (node, dentroDeEscolhido = false) => {
     if (node.exportar === false) return;
+    if (sel && !dentroDeEscolhido) {
+      if (unidades.has(node.id)) {
+        if (!sel.has(node.id)) return; // capítulo não escolhido
+        dentroDeEscolhido = true; // as cenas dele entram todas
+      } else if (!walk([node]).some((n) => sel.has(n.id))) return; // parte sem nenhum capítulo escolhido
+    }
     const html = cleanHtml(getDoc(node.id));
     const hasText = htmlToText(html).trim().length > 0;
     out.push({ nivel: node.tipo === 'parte' ? 0 : node.tipo === 'capitulo' ? 1 : 2, titulo: node.titulo, html: hasText ? html : '' });
-    for (const c of node.filhos || []) visit(c);
+    for (const c of node.filhos || []) visit(c, dentroDeEscolhido);
   };
-  root.forEach(visit);
+  root.forEach((n) => visit(n));
   // quebra de cena entre dois trechos de texto sem título no meio
   let prevText = false;
   for (const s of out) {
