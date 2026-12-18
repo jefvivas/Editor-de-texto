@@ -781,7 +781,7 @@ body.focus .page-wrap {
   width: calc(var(--page-w, 680px) + 140px);
   max-width: calc(100% - 40px);
   margin: 6vh auto 10vh;
-  padding: 7vh 70px 30vh;
+  padding: 7vh 70px 60vh; /* espaço embaixo: a última linha consegue subir até o meio da tela */
   border-radius: 10px;
   background: color-mix(in srgb, var(--paper) calc(var(--papel-op, .9) * 100%), transparent);
   backdrop-filter: blur(var(--papel-blur, 6px));

@@ -3,7 +3,7 @@
 import { h } from './util.js';
 import { icon, popover, closePopover, modal } from './ui.js';
 
-const PADRAO = { fundo: 'neblina', proprio: '', papel: 0.9, desfoque: 6, escurecer: 0.15, telaCheia: true };
+const PADRAO = { fundo: 'neblina', proprio: '', papel: 0.9, desfoque: 6, escurecer: 0.15, telaCheia: true, centralizar: true };
 let cfg = { ...PADRAO };
 let fundos = []; // [{ id, nome, arquivo, autor, licenca, fonte, titulo }]
 let entrouEmTelaCheia = false;
@@ -108,6 +108,7 @@ function abrirEscolha(anchor) {
       slider('Papel', 'papel', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`),
       slider('Desfoque do fundo atrás do papel', 'desfoque', 0, 20, 1, (v) => `${v}px`),
       slider('Escurecer o fundo', 'escurecer', 0, 0.7, 0.05, (v) => `${Math.round(v * 100)}%`),
+      h('label.check', h('input', { type: 'checkbox', checked: cfg.centralizar, onchange: (e) => { cfg.centralizar = e.target.checked; salvar(); } }), 'Manter a linha em que escrevo no meio da tela'),
       h('label.check', h('input', { type: 'checkbox', checked: cfg.telaCheia, onchange: (e) => { cfg.telaCheia = e.target.checked; salvar(); } }), 'Entrar em tela cheia (cobre a barra do Windows)'),
       h('button.link.small', { onclick: () => { closePopover(); creditos(); } }, 'Créditos das imagens'),
     );

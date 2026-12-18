@@ -512,6 +512,31 @@ export async function runSmoke(app) {
     document.getElementById('foco-base').classList.remove('fixa');
     await wait(300);
     await api.smoke.shot('29-foco-limpo');
+
+    // linha no meio da tela ao dar Enter no fim de um texto longo, e F1 = travessão
+    const c6 = addNode('manuscrito', 'cena', 'Texto longo', { parentId: cap2.id });
+    setDoc(c6.id, Array.from({ length: 45 }, (_, i) => `<p>Parágrafo de teste número ${i + 1}, com palavras suficientes para ocupar a linha inteira.</p>`).join(''));
+    ed.open(c6.id);
+    ed.page.focus();
+    const fimTxt = document.createRange();
+    fimTxt.selectNodeContents(ed.page.lastElementChild);
+    fimTxt.collapse(false);
+    getSelection().removeAllRanges();
+    getSelection().addRange(fimTxt);
+    for (let i = 0; i < 3; i++) document.execCommand('insertParagraph');
+    await wait(150);
+    const sr = ed.scroller.getBoundingClientRect();
+    const linha = ed.currentBlock().getBoundingClientRect();
+    const posicao = (linha.top - sr.top) / sr.height;
+    check('foco: linha nova fica perto do meio da tela', posicao > 0.3 && posicao < 0.6, `${Math.round(posicao * 100)}% da altura`);
+    const tecla = () => ed.page.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1', bubbles: true, cancelable: true }));
+    tecla();
+    document.execCommand('insertText', false, 'Olá');
+    tecla();
+    document.execCommand('insertText', false, 'disse ela.');
+    const falaF1 = ed.currentBlock().textContent.replace(/\u00a0/g, ' ');
+    check('F1: travessão no começo e no meio da fala', falaF1 === '— Olá — disse ela.', JSON.stringify(falaF1));
+    await api.smoke.shot('29b-foco-linha-no-meio');
     app.toggleFocus(false);
     await wait(1000);
     check('foco: sair volta da tela cheia', (await api.win.estado()).telaCheia === false);

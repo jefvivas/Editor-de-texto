@@ -39,6 +39,7 @@ Nada fica preso ao programa: a pasta inteira pode ser copiada, guardada no Googl
 | Ctrl+P | Ir para qualquer texto ou ficha |
 | Ctrl+F / Ctrl+H | Procurar / substituir |
 | Ctrl+1, 2, 3 / Ctrl+0 | Título 1, 2, 3 / texto normal |
+| F1 | Travessão (— no começo da fala, " — " no meio da frase) |
 | Ctrl+Shift+Enter | Quebra de cena |
 | Ctrl+Alt+M | Comentar trecho |
 | Ctrl+Alt+1…9 | Rodar macro |

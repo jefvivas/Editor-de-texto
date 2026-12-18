@@ -5,6 +5,7 @@ import { analyzePara, bookStyle } from './dialogos.js';
 import { tramaChips, tramaPicker } from './tramas.js';
 import { presentChip } from './presentes.js';
 import { lugarChip, momentoChip, checkChip } from './cenainfo.js';
+import { configFoco } from './foco.js';
 import {
   S, on, emit, getDoc, setDoc, findNode, nodePath, markBook, docWords, nodeWords, STATUS, allFichas, fichaNames, isManuscript, saveVersion,
 } from './store.js';
@@ -283,6 +284,7 @@ export class Editor {
 
   onKey(e) {
     const ctrl = e.ctrlKey || e.metaKey;
+    if (e.key === 'F1' && !ctrl && !e.altKey && !e.shiftKey) { e.preventDefault(); this.inserirTravessao(); return; }
     if (ctrl && !e.altKey && !e.shiftKey && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); this.cmd('h' + e.key); return; }
     if (ctrl && !e.altKey && e.key === '0') { e.preventDefault(); this.cmd('p'); return; }
     if (ctrl && e.altKey && e.key.toLowerCase() === 'm') { e.preventDefault(); this.addComment(); return; }
@@ -306,18 +308,39 @@ export class Editor {
   }
 
   // ---------- modo máquina de escrever / foco ----------
+  /** Mantém a linha em que se escreve perto do meio da tela (máquina de escrever, e no modo foco). */
   typewriter() {
-    if (!revisao.maquina || document.activeElement !== this.page) return;
+    const noFoco = revisao.foco && configFoco().centralizar !== false && !this.lado;
+    if ((!revisao.maquina && !noFoco) || document.activeElement !== this.page) return;
     const s = getSelection();
     if (!s.rangeCount) return;
     const r = s.getRangeAt(0).cloneRange();
     let rect = r.getClientRects()[0];
-    if (!rect) { const b = this.currentBlock(); rect = b?.getBoundingClientRect(); }
+    // parágrafo vazio (logo depois do Enter) não tem retângulo do cursor: usa o do parágrafo
+    if (!rect || (!rect.height && !rect.width)) { const b = this.currentBlock(); rect = b?.getBoundingClientRect(); }
     if (!rect) return;
     const sr = this.scroller.getBoundingClientRect();
     const target = sr.top + sr.height * 0.45;
     const delta = rect.top - target;
     if (Math.abs(delta) > 4) this.scroller.scrollBy({ top: delta, behavior: 'auto' });
+  }
+
+  /** F1: travessão. No começo do parágrafo "— ", no meio da frase " — ". */
+  inserirTravessao() {
+    const s = getSelection();
+    if (!s.rangeCount || !this.page.contains(s.anchorNode)) return;
+    const b = this.currentBlock();
+    let antes = '';
+    if (b) {
+      const r = document.createRange();
+      r.setStart(b, 0);
+      r.setEnd(s.anchorNode, s.anchorOffset);
+      antes = r.toString();
+    }
+    const comeco = !antes.trim();
+    const temEspacoAntes = /\s$/.test(antes);
+    const texto = comeco || temEspacoAntes ? '— ' : ' — ';
+    document.execCommand('insertText', false, texto);
   }
 
   updateFocusDim() {

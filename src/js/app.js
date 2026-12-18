@@ -330,7 +330,11 @@ function toggleFocus(force) {
   document.body.classList.toggle('focus', on_);
   if (on_) entrarFoco(); else sairFoco();
   revisao.foco = on_;
-  if (on_) { setView('escrever'); mainEd.page.focus(); }
+  if (on_) {
+    setView('escrever');
+    mainEd.page.focus();
+    setTimeout(() => mainEd.typewriter(), 600); // depois que a tela cheia terminar de abrir
+  }
   for (const ed of editors) ed.updateFocusDim();
   updateStatus();
 }
@@ -484,7 +488,7 @@ function openSettings(secao) {
             h('div.shortcuts', [
               ['Ctrl+N', 'Nova cena'], ['Ctrl+Shift+N', 'Novo capítulo'], ['Ctrl+P', 'Ir para texto ou ficha'], ['Ctrl+F / Ctrl+H', 'Procurar / substituir'],
               ['Ctrl+1, 2, 3 / Ctrl+0', 'Títulos / texto normal'], ['Ctrl+Shift+Enter', 'Quebra de cena'], ['Ctrl+Alt+M', 'Comentar trecho'], ['Ctrl+Alt+1…9', 'Rodar macro'],
-              ['Ctrl+Shift+F', 'Modo foco'], ['Ctrl+Shift+L', 'Ouvir / pausar leitura'], ['F11', 'Tela cheia'], ['Ctrl+S', 'Salvar agora'], ['Ctrl+Shift+S', 'Salvar versão com nome'],
+              ['F1', 'Travessão (—)'], ['Ctrl+Shift+F', 'Modo foco'], ['Ctrl+Shift+L', 'Ouvir / pausar leitura'], ['F11', 'Tela cheia'], ['Ctrl+S', 'Salvar agora'], ['Ctrl+Shift+S', 'Salvar versão com nome'],
               ['Ctrl+\\', 'Barra lateral'], ['Alt+1…6', 'Trocar de tela'], ['F2', 'Renomear item'], ['Ctrl+clique num nome', 'Abrir ficha'],
             ].map(([k, d]) => h('div', h('kbd', k), h('span', d)))),
           ),
