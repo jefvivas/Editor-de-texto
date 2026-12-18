@@ -72,7 +72,8 @@ export class Editor {
     p.addEventListener('focus', () => { activeEditor = this; emit('editor-focus', this); });
     p.addEventListener('input', () => {
       if (!p.firstElementChild) p.innerHTML = '<p><br></p>';
-      this.saveSoon();
+      // grava meio segundo depois de parar de digitar, e pelo menos a cada 5 segundos digitando sem parar
+      if (Date.now() - (this._ultimaGravacao || 0) > 5000) this.save(); else this.saveSoon();
       this.analyze();
       this.typewriter();
       this.layoutRail();
@@ -128,6 +129,7 @@ export class Editor {
     this.saveSoon.cancel();
     if (!this.docId) return;
     this._saving = true;
+    this._ultimaGravacao = Date.now();
     try { setDoc(this.docId, this.html()); } finally { this._saving = false; }
   }
 

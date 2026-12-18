@@ -371,13 +371,19 @@ function stamp(d = new Date()) {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}h${z(d.getMinutes())}`;
 }
 
+// Sem pasta escolhida, o backup vai para Documentos; só fica desligado se a pessoa desligar.
+const pastaBackupPadrao = () => path.join(SMOKE ? path.join(SMOKE, 'Documentos') : app.getPath('documents'), 'Escrivaninha - Backups'); // no teste, nunca a pasta Documentos de verdade
+function pastaBackup(cfg) { return cfg.backupPasta || (cfg.backupDesligado ? '' : pastaBackupPadrao()); }
+ipcMain.handle('backup:pastaPadrao', () => pastaBackupPadrao());
+
 async function runBackup(motivo) {
   if (!projectRoot) return null;
   let livro;
   try { livro = JSON.parse(await fsp.readFile(path.join(projectRoot, 'livro.json'), 'utf8')); } catch { return null; }
   const cfg = livro.config || {};
-  if (!cfg.backupPasta) return null;
-  const base = path.join(cfg.backupPasta, path.basename(projectRoot) + ' - backups');
+  const pasta = pastaBackup(cfg);
+  if (!pasta) return null;
+  const base = path.join(pasta, path.basename(projectRoot) + ' - backups');
   const dest = path.join(base, stamp());
   if (fs.existsSync(dest)) return dest;
   await fsp.mkdir(base, { recursive: true });

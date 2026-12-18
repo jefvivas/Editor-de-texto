@@ -375,11 +375,20 @@ function updateRevCounts(ed) {
 }
 
 // ---------- backup ----------
-function scheduleBackup(atOpen = false) {
+let pastaBackupPadrao = '';
+/** A pasta onde o backup vai: a escolhida, ou Documentos se a pessoa não desligou. */
+function pastaDoBackup() {
+  const cfg = S.book.config;
+  return cfg.backupPasta || (cfg.backupDesligado ? '' : pastaBackupPadrao);
+}
+
+async function scheduleBackup(atOpen = false) {
   clearInterval(backupTimer);
+  if (!pastaBackupPadrao) pastaBackupPadrao = await api.backup.pastaPadrao();
   const cfg = S.book.config;
   const btn = $('#st-backup');
-  if (!cfg.backupPasta) {
+  btn.title = pastaDoBackup() ? `Backup em ${pastaDoBackup()}` : '';
+  if (!pastaDoBackup()) {
     btn.textContent = 'Backup automático desligado — ligar';
     btn.classList.add('warn');
     return;
@@ -414,7 +423,23 @@ function openSettings(secao) {
       h('span.range-v', c[key] + suf)));
   const check = (label, key) => h('label.check', h('input', { type: 'checkbox', checked: !!c[key], onchange: (e) => { c[key] = e.target.checked; changed(); } }), label);
 
-  const backupDir = h('span.path', c.backupPasta || 'Nenhuma pasta escolhida');
+  const textoPasta = () => (c.backupPasta || (c.backupDesligado ? 'Desligado' : `${pastaBackupPadrao} (padrão)`));
+  const backupDir = h('span.path', textoPasta());
+  const botaoLigaDesliga = h('button.btn.small.ghost');
+  const atualizarBotao = () => {
+    const ligado = !!(c.backupPasta || !c.backupDesligado);
+    botaoLigaDesliga.textContent = ligado ? 'Desligar' : 'Ligar de novo';
+    botaoLigaDesliga.onclick = async () => {
+      if (ligado) { c.backupPasta = ''; c.backupDesligado = true; } else { c.backupDesligado = false; }
+      backupDir.textContent = textoPasta();
+      atualizarBotao();
+      markBook();
+      await flush(); // o backup lê a configuração do disco: grava a escolha na hora
+      scheduleBackup(!ligado);
+      toast(ligado ? 'Backup automático desligado.' : 'Backup automático ligado.');
+    };
+  };
+  atualizarBotao();
   modal({
     titulo: 'Configurações',
     largura: 720,
@@ -449,7 +474,7 @@ function openSettings(secao) {
           ),
           h('section', { id: 'sec-seguranca' },
             h('h3', 'Segurança do texto'),
-            h('p.muted.small', 'Tudo é salvo sozinho enquanto você escreve. Além disso, o programa guarda versões antigas de cada texto e pode copiar o livro inteiro para uma pasta de backup — de preferência dentro do Google Drive, OneDrive ou Dropbox, para ficar também na nuvem.'),
+            h('p.muted.small', 'Tudo é salvo sozinho enquanto você escreve (pelo menos a cada 5 segundos). O programa também guarda versões antigas de cada texto e copia o livro inteiro para uma pasta de backup ao abrir, de tempos em tempos e ao fechar. Sem escolher nada, a pasta é Documentos; se puder, escolha uma pasta do OneDrive ou do Google Drive, para o backup ficar também na nuvem.'),
             h('label.field', h('span.lbl', 'Pasta de backup automático'),
               h('div.path-row', backupDir,
                 h('button.btn.small', {
@@ -457,14 +482,16 @@ function openSettings(secao) {
                     const d = await api.project.pickFolder('Pasta para os backups (ex.: dentro do Google Drive)');
                     if (!d) return;
                     c.backupPasta = d;
-                    backupDir.textContent = d;
+                    c.backupDesligado = false;
+                    backupDir.textContent = textoPasta();
+                    atualizarBotao();
                     markBook();
                     await flush();
                     scheduleBackup(true);
                     toast('Backup automático ligado.');
                   },
-                }, 'Escolher…'),
-                c.backupPasta ? h('button.btn.small.ghost', { onclick: () => { c.backupPasta = ''; backupDir.textContent = 'Nenhuma pasta escolhida'; markBook(); scheduleBackup(); } }, 'Desligar') : null,
+                }, 'Escolher outra…'),
+                botaoLigaDesliga,
               )),
             h('div.grid2',
               num('Fazer backup a cada', 'backupIntervalo', 5, 120, 5, ' min'),
@@ -474,7 +501,7 @@ function openSettings(secao) {
             h('div.row-start',
               h('button.btn.small', {
                 onclick: async () => {
-                  if (!c.backupPasta) { toast('Escolha antes uma pasta de backup.'); return; }
+                  if (!pastaDoBackup()) { toast('O backup está desligado. Ligue antes de fazer um backup.'); return; }
                   await saveAll();
                   const d = await api.backup.run('manual');
                   if (d) toast('Backup feito.', { acao: 'Mostrar', onAcao: () => api.shell.showFolder(d) });

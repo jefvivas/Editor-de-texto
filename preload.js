@@ -34,7 +34,7 @@ contextBridge.exposeInMainWorld('api', {
     instalar: inv('atualizacao:instalar'),
     onMudou: (cb) => ipcRenderer.on('atualizacao', (_e, a) => cb(a)),
   },
-  backup: { run: inv('backup:run') },
+  backup: { run: inv('backup:run'), pastaPadrao: inv('backup:pastaPadrao') },
   exportar: inv('export:save'),
   importar: inv('import:pick'),
   previa: inv('preview:open'),

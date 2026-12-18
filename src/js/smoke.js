@@ -45,6 +45,29 @@ export async function runSmoke(app) {
     await wait(600);
     check('conta palavras', ed.docId && htmlToText(getDoc(ed.docId)).length > 100);
 
+    // gravação contínua: digitando sem parar, grava pelo menos a cada 5 segundos
+    ed._ultimaGravacao = Date.now() - 6000;
+    const fimP = document.createRange(); fimP.selectNodeContents(ed.page.lastElementChild); fimP.collapse(false);
+    getSelection().removeAllRanges(); getSelection().addRange(fimP);
+    document.execCommand('insertText', false, ' Fim.');
+    check('gravação: digitando sem parar, grava em até 5 segundos', getDoc(ed.docId).includes('Fim.'));
+
+    // backup ligado por padrão (no teste, numa pasta Documentos do próprio teste)
+    const destBackup = await api.backup.run('teste');
+    check('backup: ligado por padrão, na pasta Documentos', !!destBackup && destBackup.includes('Documentos') && destBackup.includes('Escrivaninha - Backups'), String(destBackup));
+    await wait(300);
+    check('backup: barra de baixo não diz desligado', !document.getElementById('st-backup').textContent.includes('desligado'), document.getElementById('st-backup').textContent);
+    app.openSettings();
+    await wait(200);
+    const botaoBk = [...document.querySelectorAll('.path-row .btn')].find((b) => b.textContent === 'Desligar');
+    botaoBk?.click();
+    await wait(300);
+    check('backup: desligar pelas configurações', S.book.config.backupDesligado === true && document.getElementById('st-backup').textContent.includes('desligado') && !(await api.backup.run('teste')));
+    [...document.querySelectorAll('.path-row .btn')].find((b) => b.textContent === 'Ligar de novo')?.click();
+    await wait(300);
+    check('backup: ligar de novo', S.book.config.backupDesligado === false && !document.getElementById('st-backup').textContent.includes('desligado'));
+    document.querySelector('.modal-head .icon-btn').click();
+
     // estrutura: mais cenas e capítulo
     const cap1 = S.book.manuscrito[0];
     const c2 = addNode('manuscrito', 'cena', 'A chave', { parentId: cap1.id });

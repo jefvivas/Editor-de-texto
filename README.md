@@ -27,9 +27,9 @@ Nada fica preso ao programa: a pasta inteira pode ser copiada, guardada no Googl
 
 ## Segurança do texto
 
-- Salva sozinho menos de 1 segundo depois que você para de digitar, e de novo ao fechar.
+- Salva sozinho menos de 1 segundo depois que você para de digitar (e pelo menos a cada 5 segundos, se você digitar sem parar), e de novo ao fechar.
 - Guarda uma versão de cada texto a cada 15 minutos de trabalho (dá para ver, comparar e restaurar em 🕘 Histórico).
-- **Backup automático**: em Configurações → Segurança do texto, escolha uma pasta (de preferência dentro do Google Drive ou OneDrive). O programa copia o livro inteiro para lá ao abrir, a cada 30 minutos e ao fechar, e guarda os últimos 20 backups.
+- **Backup automático** (ligado desde o início): o programa copia o livro inteiro para `Documentos\Escrivaninha - Backups` ao abrir, a cada 30 minutos e ao fechar, e guarda os últimos 20 backups. Em Configurações → Segurança do texto dá para escolher outra pasta (de preferência dentro do Google Drive ou OneDrive, para ficar também na nuvem) ou desligar.
 
 ## Atalhos
 
